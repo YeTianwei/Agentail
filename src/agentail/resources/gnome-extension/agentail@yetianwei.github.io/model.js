@@ -52,6 +52,7 @@ export const AGENT_NAME = {
     codex: 'Codex',
     qoder: 'Qoder',
     qoder_cn: 'Qoder CN',
+    antigravity: 'Antigravity',
 };
 
 export const LIMITS = {project: 40, subtitle: 140, detail: 160, hostDetail: 160};

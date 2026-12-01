@@ -523,6 +523,42 @@ git push origin main && git tag v0.0.7 && git push origin v0.0.7
 
 推送标签后 workflow 会核对标签和版本号、构建 `.deb`,并用 `.github/release-notes/v0.0.7.md` 作为发布页说明。
 
+### Antigravity(2026-12-01,分支 `antigravity`)
+
+**范围**(2026-12-01 你决定):只显示状态;你用的是 App、VS Code 扩展和 `agy` CLI。调研见 `agent-hooks-notes.md` §6。
+
+**Gemini CLI 不再支持**(2026-12-01 你决定):2026-06-18 起免费 / Google AI Pro / Ultra 账号从 Gemini CLI 转到了 Antigravity CLI `agy`,Gemini CLI 只剩 Code Assist Standard / Enterprise、API key 和 Vertex 用户,你和你的用户都不在其中。恢复出来的实现留在分支 `gemini-cli`(`a62d747`)作存档,不合并。上面「0.0.6 之后:Qwen Code、Gemini CLI」一节中 Gemini 的部分就此作废。
+
+☁️ 已完成(未经真机验证):
+- 通用部分(单独一个提交):注册表新增 `markers`,`~/.gemini` 这类多个 agent 共用的目录里,要有其中一个路径才算"用过";本机安装、首次启动、doctor、远程探测都按它判断。
+- `install/antigravity_config.py`:写 `~/.gemini/config/hooks.json` 里自己的 hook 名 `agentail-hook`(`SessionStart`、`PreInvocation`、`PostToolUse`、`Stop`;不装 `PreToolUse`,它要求输出决定);`hookjson` 的读取、卸载、去掉某个 socket 都认这种按名字分组的格式。markers:`~/.gemini/` 下的 `antigravity`、`antigravity-cli`、`antigravity-ide`、`config/hooks.json`。
+- `adapters/antigravity.py`:`conversationId` 为会话;每个 `PreInvocation` = 运行中 + 提问内容(`lastUserInput`);`Stop` = 轮到你。**没有"需要你"**(没有授权提示事件),也没有会话结束事件。
+- 注册表 `antigravity`(显示 "Antigravity",二进制 `agy`)、面板名称和颜色、图标(antigravity.google 的 logo,`icons/NOTICE.md`)、测试 `tests/test_antigravity.py`。README / CHANGELOG 等真机验证后再写。
+
+👤 真机验证(本机):
+
+```bash
+cd /data2/Personal/Development/Agentail && git switch antigravity
+agentail install-local --dry-run      # 看 ~/.gemini/config/hooks.json 的改动:只多一个 "agentail-hook" 键
+agentail install-local
+systemctl --user stop agentail        # 先停掉包里的 daemon
+.venv/bin/agentail daemon --record recordings/   # 另开终端,一直开着
+```
+
+然后在 **App、VS Code 扩展、`agy`** 里各做一遍同样的操作:开新对话 → 问一个要跑命令的问题 → 批准一次 → 等它答完 → 再问一个问题,中途按一次 Esc(或点停止)→ 退出。每做完一个,告诉我:
+
+1. 这个产品有没有触发 hook(`recordings/antigravity/local.jsonl` 有没有新行;面板里有没有 Antigravity 分组);
+2. 界面上有没有因为 hook 出现的报错或提示(我们的 hook 什么都不输出);
+3. 版本号:`agy --version`;App 和 VS Code 扩展在各自的"关于"或扩展页里。
+
+`agy` 里还可以输入 `/hooks`,看 `agentail-hook` 是否列为已加载。最后把 `recordings/antigravity/*.jsonl` 去掉隐私后发给我,我用它替换合成数据、核对 `PreInvocation` 的 `invocationNum` 和 Esc 时的 `terminationReason`。
+
+👤 远程(有一台已 `add-host` 的服务器时):`agentail add-host <服务器>`(会在服务器的 `~/.gemini/config/hooks.json` 写入);再用 VS Code 扩展经 Remote-SSH 连上去问一个问题,以及用 App 的 "Connect over SSH" 连上去问一个问题,看面板里会话是否出现在这台服务器下(而不是本机)。服务器上没有 `~/.gemini/antigravity*` 时 add-host 不会选中 Antigravity,可以先在服务器上跑一次 `agy`,或用 `--agent antigravity`。
+
+验证完要恢复:`agentail uninstall-local`(或保留),`systemctl --user start agentail`。
+
+**以后可做(只记录,未实现)**:Antigravity 的额度。可行的只读来源:官方命令 `agy -p "/usage" --output-format json`(不消耗额度,FAQ 允许),或 `agy` statusLine 输入里的 `quota` / `plan_tier` 字段。**不要**读取 OAuth 令牌去调接口:Antigravity 的 FAQ / 服务条款禁止。
+
 ---
 
 ## 4. v1 之后(不在当前范围)

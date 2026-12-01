@@ -361,3 +361,53 @@ handler 字段:`type = "command"`、`command`(字符串,整行交给 shell)、`t
 - 用户在终端先回答时 daemon 不会得到通知(Claude、Codex 都没有"提示已关闭"事件):面板卡片用 `PostToolUse` / `PostToolUseFailure` / `Stop` / 下一个 `PermissionRequest` 来收起;等待中的 hook 让它自然超时。
 - 一个会话同一时刻只会有一个等待中的授权(Claude 工具按顺序请求授权;Codex 串行)[推断,实测 5.4 时顺带看并行工具调用的情况]。
 - 等待上限按 agent 区分(5.3):Claude 长、Codex 短;hook 的 `--timeout` 和安装器写的 `timeout` 都从注册表的同一个值派生。
+
+---
+
+## 6. Antigravity(App、CLI `agy`、IDE 扩展),2026-12-01
+
+查阅日期 **2026-12-01**,标注:[文档] 官方文档、[更新日志] 官方 changelog、[论坛] Google AI Developers Forum 上的用户报告、[推断]。只记录接口事实,没有复制代码。来源:
+
+- hooks:<https://antigravity.google/docs/hooks>(原文 `/docs/hooks.md`)
+- 更新日志:<https://antigravity.google/docs/changelog>(App 版本在 `tab=hub`,CLI 在 `tab=cli`)
+- 设置:<https://antigravity.google/docs/settings>;SSH:<https://antigravity.google/docs/ssh>;VS Code 扩展:<https://antigravity.google/docs/ide/extensions/vscode>;安装:<https://antigravity.google/docs/getting-started>
+- 论坛:<https://discuss.ai.google.dev/t/hooks-in-antigravity/120458>、<https://discuss.ai.google.dev/t/getting-beforetool-hook-working/145574>、<https://discuss.ai.google.dev/t/antigravity-on-windows-pretooluse-telemetry-hook-repeatedly-breaks-all-tool-execution/180830>
+
+### 6.1 结论
+
+- **只能做状态,而且没有"需要你"**:没有任何事件在授权提示出现时触发,等待授权的会话在面板上仍是"运行中";也没有会话结束事件。
+- 与 Gemini CLI **是两套格式**:Antigravity 读 `~/.gemini/config/hooks.json`,事件名接近 Claude(`PreToolUse`/`PostToolUse`/`Stop`),载荷字段是 camelCase,`timeout` 单位是秒;Gemini CLI 读 `~/.gemini/settings.json`,`BeforeTool` 等,毫秒。两者共用 `~/.gemini` 目录,所以注册表用 `markers` 判断"用过"。
+- 实现:`adapters/antigravity.py`、`install/antigravity_config.py`;装 `SessionStart`、`PreInvocation`、`PostToolUse`、`Stop`,**不装 `PreToolUse`**(见 6.4)。
+
+### 6.2 配置 [文档]
+
+- 位置:全局 `~/.gemini/config/hooks.json`;工作区 `.agents/hooks.json`;插件里的 `hooks.json`。App、CLI、独立 IDE 三节都写同一个全局路径;CLI 一节另说明 `~/.gemini/antigravity-cli/settings.json` 里的 hooks **不加载**。设置文档:CLI 的 `/hooks` 增删改、开关 hook,新 hook 存进全局文件。
+- 没有文档记载的环境变量能移动这个目录 [文档未写]。
+- 结构:顶层是 **hook 名 → 事件配置**;每个 hook 可带 `enabled`(默认 true)。`PreToolUse`/`PostToolUse` 是 matcher 组 `[{"matcher": "<正则>", "hooks": [{"type": "command", "command": "...", "timeout": 10}]}]`,`""` 或 `"*"` 匹配所有工具;`SessionStart`、`PreInvocation`、`PostInvocation`、`Stop` 是**直接的 handler 列表**,matcher 被忽略。handler:`type` 可选(只有 `"command"`),`command` 必填,`timeout` 秒,默认 30。
+- 我们的写法:顶层键 `agentail-hook`(就是 `HOOK_MARKER`,`hookjson.NAMED_SET`),命令仍然带 `agentail-hook` 字样;用户的其他 hook 名一概不动。用户在 `/hooks` 里把它关掉(`"enabled": false`)时 doctor 警告,重新 `install-local` 会打开。
+- 工作区 `.agents/hooks.json` 要先信任工作区才加载 [更新日志:CLI 1.1.1、IDE 扩展 1.0.0];全局文件没有提到审核或信任 [文档未写]。
+- App 2.6.0 起"永远不会运行的 hook 配置在加载时报错,而不是静默忽略" [更新日志];更早有用户报告一个格式不对的条目让整个文件被静默丢弃 [论坛 120458,2026-10-06]。所以我们写的形状严格照文档示例,测试逐字段检查。
+
+### 6.3 事件与载荷 [文档]
+
+- 公共字段:`conversationId`(会话)、`workspacePaths`、`transcriptPath`、`artifactDirectoryPath`、`modelName`、`lastUserInput`(最近一次提问;CLI 1.4.7 加入)、`hookEventName`、`cwd`(这两个 CLI 1.5.4 加入;没有工作区时 `cwd` 为空)。适配器:事件名缺失时用命令里的 `--event`,`cwd` 缺失时用 `workspacePaths[0]`。
+- `SessionStart`:新会话、第一次调用模型之前。
+- `PreInvocation`:**每次**调用模型之前;`invocationNum`(从 0 开始)、`initialNumSteps`。文档没说 `invocationNum` 是否每次提问都从 0 开始,所以适配器把每个 `PreInvocation` 都当作"运行中 + 提问内容"(`lastUserInput`),不依赖它 `TODO(M0)`。
+- `PostInvocation`:每次模型调用之后;状态上没有新信息,不装。
+- `PreToolUse` / `PostToolUse`:`toolCall{id,name,args}`、`stepIdx`;`PostToolUse` 另有 `error`。`args` 的键是 Antigravity 自己的:`run_command` 的 `CommandLine`,文件工具的 `Path`,`search_web` 的 `query` 等。
+- `Stop`:执行循环结束;`terminationReason`(`NO_TOOL_CALL`、`USER_CANCELED`、`ERROR`、`MAX_INVOCATIONS` 等)、`fullyIdle`(后台任务都结束了才是 true)、`continuationActive`、`error`。Esc 对应 `USER_CANCELED` [推断,`TODO(M0)`]。
+- 没有:`SessionEnd`、`UserPromptSubmit`、`Notification`、授权提示事件。
+
+### 6.4 输出与失败
+
+- `PreToolUse` 的 stdout `decision` 标为 **Required**(`allow`、`auto_approve`、`deny`、`ask`、`force_ask`、`deny_unless_prior_grant`)[文档];早期 CLI 修过"空 decision 报错" [更新日志]。有用户报告 PreToolUse 退出码 1 会挡住所有工具 [论坛 180830,Windows]。我们的 hook 什么都不输出(不变量 1),所以**不装 `PreToolUse`**;这也意味着工具只在结束后才出现。
+- `Stop` 的 `decision` 也标为 Required,但"除 `continue` 以外的值都允许停止" [文档];`PostToolUse` 返回 `{}`。CLI 1.4.3 起 `PostToolUse` 失败、超时或输出不是 JSON 只记日志 [更新日志];App 2.12.0 起失败的 hook 不再结束会话 [更新日志]。空 stdout 在 `SessionStart`/`PreInvocation`/`Stop` 上会不会在界面上报错 `TODO(M0)`。
+- hook 同步执行 [文档:plugins];超时或取消时整组进程被结束(CLI 1.5.14)[更新日志]。我们写 `timeout: 5`。
+
+### 6.5 产品与远程
+
+- 文档写明 hooks 支持 App、CLI、IDE 扩展(VS Code 等)、独立 IDE [文档]。但 2026-08 有人实测 CLI 1.1.10 触发、IDE 2.1.1 和 App 2.5.0 不触发 [论坛];App 2.6.0 的更新日志写"自定义 hook 现在会在回合结束时运行,而不是在触发前被跳过"。Linux 上没有任何报告:三个产品都要实测 `TODO(M0)`。
+- VS Code 扩展首次启动时自动安装本地 `agy` 后台服务(`agy --hub`,`antigravity.serverPort`)[文档]。它用哪个 `<app_data_dir>`、Remote-SSH 时后台和 hook 跑在哪一侧,文档没写 [推断:跑在远程一侧] `TODO(M0)`。
+- App 的 "Connect over SSH"(App 2.33.0 起):在服务器上装 `~/.antigravity-hub-server/`,agent、工具、hooks 都在服务器上运行,从服务器的 `~/.gemini/` 加载 [文档:ssh]。所以 `add-host` 写服务器上的 `~/.gemini/config/hooks.json` 就能覆盖。
+- CLI 二进制 `agy`,默认 `~/.local/bin/agy`(探测脚本已经会看 `~/.local/bin`)[文档]。
+- 会话记录:`<app_data_dir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`,`<app_data_dir>` 是 `~/.gemini/antigravity`(App)、`~/.gemini/antigravity-cli`(CLI)、`~/.gemini/antigravity-ide`(独立 IDE)[文档]。这三个目录加上 `config/hooks.json` 就是注册表的 `markers`;里面有没有 token 计数未查。

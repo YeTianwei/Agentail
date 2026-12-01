@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from agentail.adapters.antigravity import AntigravityAdapter
 from agentail.adapters.base import Adapter
 from agentail.adapters.claude import ClaudeAdapter
 from agentail.adapters.claude_compat import ClaudeCompatAdapter
@@ -14,6 +15,7 @@ _ADAPTERS: dict[str, Adapter] = {
         CodexAdapter(),
         ClaudeCompatAdapter("qoder"),
         ClaudeCompatAdapter("qoder_cn"),
+        AntigravityAdapter(),
     )
 }
 

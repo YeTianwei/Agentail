@@ -80,18 +80,8 @@ def fetch_snapshot(sock: Path | None = None, timeout: float = 2.0) -> dict[str, 
 
 
 def _our_commands(doc: dict[str, Any]) -> dict[str, str]:
-    """event -> our hook command, from an agent's hooks document (same shape for all)."""
-    out: dict[str, str] = {}
-    hooks = doc.get("hooks")
-    if not isinstance(hooks, dict):
-        return out
-    for event, entries in hooks.items():
-        for entry in entries if isinstance(entries, list) else []:
-            for h in entry.get("hooks", []) if isinstance(entry, dict) else []:
-                cmd = h.get("command") if isinstance(h, dict) else None
-                if isinstance(cmd, str) and paths.HOOK_MARKER in cmd:
-                    out[event] = cmd
-    return out
+    """event -> our hook command, from an agent's hooks document (hookjson's shapes)."""
+    return hookjson.event_commands(doc)
 
 
 def _socks_of(command: str) -> set[str]:

@@ -35,7 +35,12 @@ from typing import Any
 
 from agentail import paths
 from agentail.adapters import get_adapter
-from agentail.install import claude_compat_config, claude_config, codex_config
+from agentail.install import (
+    antigravity_config,
+    claude_compat_config,
+    claude_config,
+    codex_config,
+)
 
 # (doc, events, python, hook_path, sock, drop=None, wait_events=None) -> new doc; ``drop``
 # selects the receivers (sockets) already in ``doc`` that the installer replaces, and
@@ -181,6 +186,18 @@ AGENTS: tuple[AgentSpec, ...] = (
         config_file="settings.json",
         binary="qodercli",
         merge=claude_compat_config.merger("qoder_cn"),
+    ),
+    # Antigravity App, CLI and IDE extensions: one global hooks file in ~/.gemini/config/,
+    # a dir shared with Gemini CLI, hence the markers. Status only: no "needs you" signal.
+    AgentSpec(
+        name="antigravity",
+        display_name="Antigravity",
+        dir_default=".gemini",
+        config_file=antigravity_config.CONFIG_FILE,
+        binary="agy",
+        merge=antigravity_config.merge_hooks,
+        warnings=antigravity_config.local_warnings,
+        markers=antigravity_config.MARKERS,
     ),
 )
 

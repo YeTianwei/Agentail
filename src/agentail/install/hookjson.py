@@ -5,6 +5,16 @@ Claude Code (``settings.json``) and Codex (``hooks.json``) share the same shape:
     {"hooks": {"<Event>": [{"matcher": "...", "hooks": [
         {"type": "command", "command": "...", "timeout": 5}]}]}}
 
+Antigravity's ``hooks.json`` maps hook *names* to their events instead: tool events hold
+matcher groups as above, the other events a flat list of handlers
+(install/antigravity_config.py):
+
+    {"agentail-hook": {"SessionStart": [{"type": "command", "command": "..."}],
+                       "PostToolUse": [{"matcher": "", "hooks": [{...}]}]}}
+
+Our set is the top-level key ``NAMED_SET`` (no Claude or Codex document has it), and the
+functions below read and edit it like ``hooks``.
+
 Works on the parsed dict so the same code serves the local machine and remote
 hosts. Our entries are recognised by ``paths.HOOK_MARKER`` in the command
 string, so install is idempotent and removal never touches the user's hooks.
@@ -32,6 +42,12 @@ from typing import Any
 from agentail.paths import HOOK_MARKER
 
 SockFilter = Callable[[str], bool]
+Handler = dict[str, Any]
+
+# The top-level key of our hook set in a document that maps hook names to events
+# (Antigravity). Its "enabled" key is that set's on/off switch, not an event.
+NAMED_SET = HOOK_MARKER
+_CONTAINERS = ("hooks", NAMED_SET)
 
 # A waiting hook's entry gives the agent's own timeout this much more than the hook's, so the
 # hook always ends first (and with "no opinion" if nobody answered).
@@ -130,25 +146,59 @@ def socks_of(command: str) -> tuple[str, ...]:
     return parsed.socks if parsed else ()
 
 
-def _is_ours(entry: dict[str, Any]) -> bool:
-    handlers = entry.get("hooks")
-    if not isinstance(handlers, list):
-        return False
-    return any(isinstance(h, dict) and HOOK_MARKER in str(h.get("command", "")) for h in handlers)
+def _our_command(handler: Any) -> str | None:
+    cmd = handler.get("command") if isinstance(handler, dict) else None
+    return cmd if isinstance(cmd, str) and HOOK_MARKER in cmd else None
+
+
+def _event_lists(doc: dict[str, Any]) -> Iterable[tuple[str, list[Any]]]:
+    """(event, its list) in ``hooks`` and in our named set."""
+    for key in _CONTAINERS:
+        container = doc.get(key)
+        for event, items in container.items() if isinstance(container, dict) else []:
+            if isinstance(items, list):
+                yield event, items
+
+
+def _handlers(item: Any) -> list[Any]:
+    """The handlers of one item of an event's list: a matcher group's ``hooks``, or the
+    item itself when it is a handler (Antigravity's events without a matcher)."""
+    if not isinstance(item, dict):
+        return []
+    handlers = item.get("hooks")
+    if isinstance(handlers, list):
+        return handlers
+    return [item] if "command" in item else []
+
+
+def _is_ours(entry: Any) -> bool:
+    """An item of an event's list (matcher group or handler) that holds one of our commands."""
+    return any(_our_command(h) is not None for h in _handlers(entry))
+
+
+def event_commands(doc: dict[str, Any]) -> dict[str, str]:
+    """event -> our hook command for it (the last one, if there are several)."""
+    out: dict[str, str] = {}
+    for event, items in _event_lists(doc):
+        for item in items:
+            for h in _handlers(item):
+                cmd = _our_command(h)
+                if cmd is not None:
+                    out[event] = cmd
+    return out
 
 
 def our_commands(doc: dict[str, Any]) -> list[str]:
     """Every agentail command in the document: hook handlers and the status line wrapper."""
     from agentail.install import statusline
 
-    out = []
-    hooks = doc.get("hooks")
-    for entries in hooks.values() if isinstance(hooks, dict) else []:
-        for entry in entries if isinstance(entries, list) else []:
-            for h in entry.get("hooks", []) if isinstance(entry, dict) else []:
-                cmd = h.get("command") if isinstance(h, dict) else None
-                if isinstance(cmd, str) and HOOK_MARKER in cmd:
-                    out.append(cmd)
+    out = [
+        cmd
+        for _, items in _event_lists(doc)
+        for item in items
+        for h in _handlers(item)
+        if (cmd := _our_command(h)) is not None
+    ]
     wrapper = statusline.wrapper_command(doc)
     if wrapper is not None:
         out.append(wrapper)
@@ -169,21 +219,46 @@ def remove_hooks(doc: dict[str, Any]) -> dict[str, Any]:
     """``doc`` without any agentail entry, whatever receivers they send to."""
     from agentail.install import statusline  # imports hook_command from here
 
-    out = statusline.unwrap(copy.deepcopy(doc))
-    hooks = out.get("hooks")
-    if not isinstance(hooks, dict):
-        return out
-    for event in list(hooks):
-        entries = hooks[event]
-        if not isinstance(entries, list):
+    return _rewrite(statusline.unwrap(copy.deepcopy(doc)), lambda h: None)
+
+
+def _rewrite(out: dict[str, Any], fn: Callable[[Handler], Handler | None]) -> dict[str, Any]:
+    """``out`` (changed in place) with each of our handlers ``h`` replaced by ``fn(h)``, or
+    removed when that is None. A matcher group, an event, the ``hooks`` object and our named
+    set go when we leave them empty (a named set left with only its ``enabled`` switch goes
+    too); the user's handlers are never touched."""
+
+    def handler(h: Any) -> Any:
+        return h if _our_command(h) is None else fn(h)
+
+    for key in _CONTAINERS:
+        container = out.get(key)
+        if not isinstance(container, dict):
             continue
-        kept = [e for e in entries if not (isinstance(e, dict) and _is_ours(e))]
-        if kept:
-            hooks[event] = kept
-        else:
-            del hooks[event]
-    if not hooks:
-        del out["hooks"]
+        for event in list(container):
+            items = container[event]
+            if not isinstance(items, list):
+                continue
+            kept = []
+            for item in items:
+                group = item.get("hooks") if isinstance(item, dict) else None
+                if isinstance(group, list):
+                    handlers = [n for h in group if (n := handler(h)) is not None]
+                    if handlers == group:
+                        kept.append(item)
+                    elif handlers:
+                        kept.append({**item, "hooks": handlers})
+                elif (n := handler(item)) is not None:
+                    kept.append(n)
+            if kept:
+                container[event] = kept
+            else:
+                del container[event]
+        if key == NAMED_SET:
+            if all(k == "enabled" for k in container):
+                del out[key]
+        elif not container:
+            del out[key]
     return out
 
 
@@ -209,37 +284,11 @@ def drop_socks(doc: dict[str, Any], drop: SockFilter) -> dict[str, Any]:
     entry's only handler; nothing else changes."""
     from agentail.install import statusline
 
-    out = statusline.drop_socks(copy.deepcopy(doc), drop)
-    hooks = out.get("hooks")
-    if not isinstance(hooks, dict):
-        return out
-    for event in list(hooks):
-        entries = hooks[event]
-        if not isinstance(entries, list):
-            continue
-        kept = []
-        for entry in entries:
-            if not (isinstance(entry, dict) and _is_ours(entry)):
-                kept.append(entry)
-                continue
-            handlers = []
-            for h in entry["hooks"]:
-                cmd = h.get("command") if isinstance(h, dict) else None
-                if not (isinstance(cmd, str) and HOOK_MARKER in cmd):
-                    handlers.append(h)
-                    continue
-                new = without_socks(cmd, drop)
-                if new is not None:
-                    handlers.append({**h, "command": new})
-            if handlers:
-                kept.append({**entry, "hooks": handlers})
-        if kept:
-            hooks[event] = kept
-        else:
-            del hooks[event]
-    if not hooks:
-        del out["hooks"]
-    return out
+    def fn(h: Handler) -> Handler | None:
+        new = without_socks(h["command"], drop)
+        return None if new is None else {**h, "command": new}
+
+    return _rewrite(statusline.drop_socks(copy.deepcopy(doc), drop), fn)
 
 
 def merged_socks(doc: dict[str, Any], sock: str, drop: SockFilter | None) -> set[str]:
