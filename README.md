@@ -2,9 +2,9 @@
 
 # <img src="src/agentail/resources/gnome-extension/agentail@yetianwei.github.io/icons/agentail-mark.svg" alt="" height="40" align="center"> Agentail
 
-**The AI coding agent status island for Linux.**
+**The AI coding agent status island for Linux**
 
-Your AI coding agents — on your desktop and on every SSH server.
+Built for Linux and SSH servers
 
 English · [简体中文](README.zh-CN.md)
 

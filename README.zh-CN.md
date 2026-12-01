@@ -2,9 +2,9 @@
 
 # <img src="src/agentail/resources/gnome-extension/agentail@yetianwei.github.io/icons/agentail-mark.svg" alt="" height="40" align="center"> Agentail
 
-**Linux 上的 AI 编程 agent 状态灵动岛。**
+**Linux 上的 AI 编程 agent 状态灵动岛**
 
-你的 AI 编程 agent —— 本机和每台 SSH 服务器上的。
+为 Linux 和 SSH 服务器而生
 
 [English](README.md) · 简体中文
 
