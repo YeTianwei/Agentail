@@ -554,7 +554,7 @@ systemctl --user stop agentail                  # 先停掉包里的 daemon
 
 `agy` 里还可以输入 `/hooks`,看 `agentail-hook` 是否列为已加载。最后把 `recordings/antigravity/*.jsonl` 去掉隐私后发给我,我用它替换合成数据、核对 `PreInvocation` 的 `invocationNum` 和 Esc 时的 `terminationReason`。
 
-👤 远程(有一台已 `add-host` 的服务器时):`agentail add-host <服务器>`(会在服务器的 `~/.gemini/config/hooks.json` 写入);再在服务器上跑一次 `agy` 问一个问题,以及用 VS Code 扩展经 Remote-SSH 连上去问一个问题,看面板里会话是否出现在这台服务器下(而不是本机)。服务器上没有 `~/.gemini/antigravity*` 时 add-host 不会选中 Antigravity,可以先在服务器上跑一次 `agy`,或用 `--agent antigravity`。
+👤 远程(有一台已 `add-host` 的服务器时):`.venv/bin/agentail add-host <服务器>`(面板里的「Add server」按钮跑的是包里的 agentail,这里不能用;共享 HOME 的几台服务器每台都要跑一次,`hosts.toml` 里它的 `agents` 才会有 `antigravity`)(会在服务器的 `~/.gemini/config/hooks.json` 写入);再在服务器上跑一次 `agy` 问一个问题,以及用 VS Code 扩展经 Remote-SSH 连上去问一个问题,看面板里会话是否出现在这台服务器下(而不是本机)。服务器上没有 `~/.gemini/antigravity*` 时 add-host 不会选中 Antigravity,可以先在服务器上跑一次 `agy`,或用 `--agent antigravity`。
 
 验证完要恢复:Ctrl+C 停掉前台 daemon,`systemctl --user start agentail`;要去掉 hook 用 `.venv/bin/agentail uninstall-local`。开发版扩展的链接按「0.0.7 发布」第 2 步去掉。
 
@@ -571,7 +571,8 @@ systemctl --user stop agentail                  # 先停掉包里的 daemon
 
 ```bash
 # 接着上面的状态做(已在 antigravity 分支、包里的 daemon 已停、.venv 的 daemon 在另一个终端前台运行)
-.venv/bin/agentail install-gnome-extension   # 然后注销再登录(X11:Alt+F2,r,回车)
+.venv/bin/agentail install-gnome-extension --link   # 装了 .deb 时必须加 --link,否则只会启用包里的旧扩展;然后注销再登录(X11:Alt+F2,r,回车)
+gnome-extensions info agentail@yetianwei.github.io | grep Path   # 应为 ~/.local/share/gnome-shell/extensions/...,不是 /usr/share/...
 .venv/bin/agentail install-local             # 从 shell 运行:记下 agy 的路径("agy for the daemon: ...")
 # 然后在另一个终端 Ctrl+C,再运行一次 .venv/bin/agentail daemon --record recordings/,让它读到记下的路径
 agy --version
