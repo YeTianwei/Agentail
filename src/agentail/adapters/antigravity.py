@@ -109,14 +109,19 @@ class AntigravityAdapter:
         return None  # the limits come from `agy /usage` (daemon/usage_antigravity.py)
 
     def plan(self, msg: HookMessage) -> str | None:
-        """The plan in agy's status line input ("Pro" -> "pro"), or None. Nothing else of
-        that input is read. TODO(M0): values other than the docs' example "Pro"."""
+        """The plan in agy's status line input, or None: "Pro" -> "pro", and agy 1.5.21's
+        "Google AI Pro" -> "pro" too (verified 2026-12-01 on gpu8): the card says
+        "Antigravity · Pro", as Codex says "Plus". Nothing else of that input is read.
+        TODO(M0): other values than these two."""
         if msg.event != STATUS_LINE:
             return None
         tier = (msg.payload() or {}).get("plan_tier")
         if not isinstance(tier, str):
             return None
-        return clean_plan("_".join(tier.lower().split()))
+        words = tier.lower().split()
+        if words[:2] == ["google", "ai"] and len(words) > 2:
+            words = words[2:]
+        return clean_plan("_".join(words))
 
     def approval(self, msg: HookMessage) -> ApprovalRequest | None:
         return None

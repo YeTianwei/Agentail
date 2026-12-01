@@ -264,7 +264,9 @@ def test_adapter_reads_the_plan_and_nothing_else():
     assert adapter.plan(msg) == "pro"
     assert adapter.decode(msg, "local") is None  # no session state from the status line
     assert adapter.usage(msg, "local") is None  # the limits come from agy /usage
-    assert adapter.plan(_status_msg({"plan_tier": "Google AI Ultra"})) == "google_ai_ultra"
+    assert adapter.plan(_status_msg({"plan_tier": "Google AI Pro"})) == "pro"  # agy 1.5.21
+    assert adapter.plan(_status_msg({"plan_tier": "Google AI Ultra"})) == "ultra"
+    assert adapter.plan(_status_msg({"plan_tier": "Google AI"})) == "google_ai"
     for junk in ({"plan_tier": 3}, {"plan_tier": "x" * 40}, {}, {"plan_tier": "a;b"}):
         assert adapter.plan(_status_msg(junk)) is None
     stop = HookMessage("antigravity", "Stop", "fire", 1.0, 1, "/w", stdin='{"plan_tier": "Pro"}')

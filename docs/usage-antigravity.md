@@ -83,5 +83,5 @@ agy 的位置:CLI 安装器装在 `~/.local/bin/agy`;VS Code 扩展(1.13.0)自�
 - 企业账号(没有按模型的额度)和 API key 账号的真实输出。
 - 服务器:只装了 VS Code 扩展时 `~/.gemini/bin/agy` 是否存在、能否在 ssh 下直接运行并共用登录;App 的 "Connect over SSH" 装的 `~/.antigravity-hub-server` 里有没有 agy。
 - `remaining_amount`(没有总量时算不出百分比)会不会出现;现在只认 `remaining_fraction`。
-- `plan_tier` 除文档例子 "Pro" 外的取值(Ultra、免费账号?);我们小写、空格换成 `_`,面板首字母大写。
+- `plan_tier` 的取值:文档例子是 "Pro",agy 1.5.21 在 gpu8 上实际给的是 "Google AI Pro"(2026-12-01)。按你的决定只显示 "Pro":开头的 "Google AI" 去掉,其余小写、空格换成 `_`,面板首字母大写("Google AI Ultra" → "Ultra")。免费账号的取值仍未知 `TODO(M0)`。
 - 用户没有自己的状态栏时,我们加的空输出命令(`stack_with_default`)会不会在内置状态栏下多出一个空行。
