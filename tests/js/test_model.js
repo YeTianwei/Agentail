@@ -378,6 +378,33 @@ test('usage: an expired Claude login is shown instead of the age', () => {
     eq(M.usageCards(snap, NOW)[0].updatedText, 'updated 2m ago');
 });
 
+test('settings: the Antigravity switches (agy /usage)', () => {
+    const status = (state, kw = {}) => ({type: 'usage_api_status', agent: 'antigravity',
+        status: {state, detail: '', servers: false, used: true, ...kw}});
+    const view = st => M.antigravitySettings(st, {}, NOW).rows.map(r => [r.id, r.on, r.enabled, r.status]);
+    // an older daemon, or Antigravity not set up anywhere and both off: not offered
+    eq(M.antigravitySettings(new M.UiState()).show, false);
+    const st = make([]);
+    st.apply(status('off', {used: false}));
+    eq(M.antigravitySettings(st).show, false);
+    st.apply(status('off'));
+    eq(M.antigravitySettings(st).show, true);
+    eq(view(st), [['agy_local', false, true, ''], ['agy_servers', false, true, '']]);
+    st.apply(status('missing'));
+    eq(view(st)[0], ['agy_local', true, true, 'agy is not installed on this computer']);
+    st.apply(status('no_quota'));
+    eq(view(st)[0][3], 'agy shows no quota for this account');
+    st.apply(status('ok', {ok_ts: NOW - 42, servers: true}));
+    eq(view(st), [['agy_local', true, true, 'Last checked 42s ago'], ['agy_servers', true, true, '']]);
+    // usage off hides it; a pending choice shows as saving
+    eq(M.antigravitySettings(st, {agy_servers: false}).rows[1].on, false);
+    st.apply({type: 'settings', settings: {usage: false}});
+    eq(M.antigravitySettings(st).show, false);
+    // the card tells the user to run agy, not "antigravity"
+    const signed = withUsage([usage('local', 'antigravity', [win(4, 300)])], [status('needs_login')]);
+    eq(M.usageCards(signed, NOW)[0].updatedText, 'sign-in expired · run agy once');
+});
+
 test('settings: the two switches of the Claude usage query', () => {
     const status = (state, servers = false) =>
         ({type: 'usage_api_status', agent: 'claude', status: {state, detail: '', servers}});

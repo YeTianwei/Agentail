@@ -289,6 +289,7 @@ export class UiState {
                 state: clean(status.state, 20),
                 servers: status.servers === true,
                 okTs: typeof status.ok_ts === 'number' ? status.ok_ts : null,
+                used: status.used === true,
             });
         }
     }
@@ -675,6 +676,9 @@ export function usageGroups(records, now) {
     return groups.map(g => g.members);
 }
 
+// The command that signs an agent in again, for "run {agent} once".
+const AGENT_COMMAND = {claude: 'claude', antigravity: 'agy'};
+
 // One card per agent and account, showing the freshest record of that account. With one
 // account the card names the host only when the record came from a server ("via gpu8");
 // with several, every card lists the hosts it is seen on. Windows without a usable
@@ -708,7 +712,7 @@ export function usageCards(state, now) {
                     ? hosts.map(h => h === 'local' ? _('this computer') : state.hostTitle(h)).join(' · ')
                     : '',
                 updatedText: local && state.usageApi.get(agent)?.state === 'needs_login'
-                    ? _('sign-in expired · run {agent} once', {agent})
+                    ? _('sign-in expired · run {agent} once', {agent: AGENT_COMMAND[agent] ?? agent})
                     : ts > 0 ? _('updated {age} ago', {age: ageText(ts, now)}) : '',
                 stale: !(ts > 0) || now - ts > USAGE_STALE_S,
                 rows,
@@ -1087,12 +1091,15 @@ const claudeSeen = state =>
 // or an older daemon).
 function switchValues(state) {
     const api = state.usageApi.get('claude');
+    const agy = state.usageApi.get('antigravity');
     const usage = state.settings.usage;
     const n = state.settings.notifications;
     return {
         usage: typeof usage === 'boolean' ? usage : null,
         local: api ? api.state !== 'off' : null,
         servers: api ? api.servers : null,
+        agy_local: agy ? agy.state !== 'off' : null,
+        agy_servers: agy ? agy.servers : null,
         turn_done: n?.turn_done ?? null,
         attention: n?.attention ?? null,
         details: n?.details ?? null,
@@ -1161,6 +1168,42 @@ export function usageSettings(state, pending = {}, now = 0) {
         showClaude: usage.on && actual.local !== null,
         // Under the group's title: what asking means, for both switches.
         intro: _('After every Claude turn and when you open this panel.'),
+        rows: [local, servers],
+    };
+}
+
+const AGY_STATUS = {
+    pending: N_('Checking…'),
+    missing: N_('agy is not installed on this computer'),
+    no_quota: N_('agy shows no quota for this account'),
+    needs_login: N_('Not signed in: run agy once'),
+    error: N_('The last query failed: see agentail doctor'),
+};
+
+// Antigravity's two switches (docs/usage-antigravity.md), under Claude's in the Usage limits
+// group: shown while usage is on, for a daemon that reports them, where Antigravity is set up
+// (here or on a server) or one of them is on.
+export function antigravitySettings(state, pending = {}, now = 0) {
+    const actual = switchValues(state);
+    const agy = state.usageApi.get('antigravity');
+    const hasServers = [...state.hosts.keys()].some(alias => alias !== 'local');
+    const row = (...args) => switchRow(actual, pending, ...args);
+    const local = row('agy_local', _('This computer'), [], true);
+    if (local.on && agy) {
+        const ago = agy.state === 'ok' ? ageText(agy.okTs, now) : '';
+        if (ago)
+            local.status = _('Last checked {age} ago', {age: ago});
+        else if (Object.hasOwn(AGY_STATUS, agy.state))
+            local.status = _(AGY_STATUS[agy.state]);
+    }
+    const servers = row('agy_servers', _('Servers'),
+        [hasServers ? _('Runs agy on each server, over ssh.') : _('Add a server first.')],
+        hasServers || actual.agy_servers === true);
+    const usageOn = state.settings.usage !== false;
+    return {
+        show: usageOn && actual.agy_local !== null &&
+            (agy.used || actual.agy_local === true || actual.agy_servers === true),
+        intro: _('Runs agy /usage after every Antigravity turn and when you open this panel.'),
         rows: [local, servers],
     };
 }

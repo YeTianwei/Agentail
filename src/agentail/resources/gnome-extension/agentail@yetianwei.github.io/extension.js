@@ -656,6 +656,18 @@ class AgentailIndicator extends PanelMenu.Button {
                 claude.add_child(this._switchRow(r));
             card.add_child(claude);
         }
+        const agy = M.antigravitySettings(this._state, this._pending, Date.now() / 1000);
+        if (agy.show) {
+            card.add_child(new St.Widget({style_class: 'agentail-settings-divider', x_expand: true}));
+            const group = vbox('agentail-settings-sub', {x_expand: true});
+            group.add_child(label(_("Antigravity's limits from agy"), 'agentail-settings-subtitle'));
+            const intro = label(agy.intro, 'agentail-add-note agentail-settings-intro');
+            intro.clutter_text.line_wrap = true;
+            group.add_child(intro);
+            for (const r of agy.rows)
+                group.add_child(this._switchRow(r));
+            card.add_child(group);
+        }
         usage.add_child(card);
         page.add_child(usage);
         page.add_child(this._tokenGroup());
@@ -1177,7 +1189,8 @@ class AgentailIndicator extends PanelMenu.Button {
         return box;
     }
 
-    // A switch: `agentail usage on|off`, `agentail usage-api on|off [--servers]`,
+    // A switch: `agentail usage on|off`, `agentail usage-api on|off [--servers]
+    // [--agent antigravity]`,
     // `agentail notifications on|off --<kind>`, `agentail approvals on|off` or
     // `agentail tokens on|off [--servers]`.
     _setSwitch(id, on) {
@@ -1186,6 +1199,8 @@ class AgentailIndicator extends PanelMenu.Button {
             usage: ['usage', value],
             local: ['usage-api', value],
             servers: ['usage-api', value, '--servers'],
+            agy_local: ['usage-api', value, '--agent', 'antigravity'],
+            agy_servers: ['usage-api', value, '--servers', '--agent', 'antigravity'],
             turn_done: ['notifications', value, '--turn-done'],
             attention: ['notifications', value, '--attention'],
             details: ['notifications', value, '--details'],
