@@ -294,14 +294,17 @@
 .agentail-tokens-fill { background-color: #9a9aa0; }
 .agentail-tokens-fill-claude { background-color: #de7356; }
 .agentail-tokens-fill-codex { background-color: #4fc1b6; }
+.agentail-tokens-fill-antigravity { background-color: #7a7cf0; }
 .agentail-tokens-fill-any { background-color: #62a0ea; }
 /* Columns other than the picked one (or now) are paler. */
 .agentail-tokens-column .agentail-tokens-fill { background-color: rgba(154, 154, 160, 0.50); }
 .agentail-tokens-column .agentail-tokens-fill-claude { background-color: rgba(222, 115, 86, 0.50); }
 .agentail-tokens-column .agentail-tokens-fill-codex { background-color: rgba(79, 193, 182, 0.50); }
+.agentail-tokens-column .agentail-tokens-fill-antigravity { background-color: rgba(122, 124, 240, 0.50); }
 .agentail-tokens-on .agentail-tokens-fill { background-color: #9a9aa0; }
 .agentail-tokens-on .agentail-tokens-fill-claude { background-color: #de7356; }
 .agentail-tokens-on .agentail-tokens-fill-codex { background-color: #4fc1b6; }
+.agentail-tokens-on .agentail-tokens-fill-antigravity { background-color: #7a7cf0; }
 .agentail-servers-head .agentail-section { padding: 0; }
 .agentail-servers-summary { font-size: 12px; }
 .agentail-chevron { color: #8e8e94; }
@@ -375,11 +378,14 @@
 .agentail-light .agentail-tokens-row-icon { color: #77767b; }
 .agentail-light .agentail-tokens-fill-claude { background-color: #d4603f; }
 .agentail-light .agentail-tokens-fill-codex { background-color: #22a397; }
+.agentail-light .agentail-tokens-fill-antigravity { background-color: #5856d6; }
 .agentail-light .agentail-tokens-fill-any { background-color: #3584e4; }
 .agentail-light .agentail-tokens-column .agentail-tokens-fill-claude { background-color: rgba(212, 96, 63, 0.45); }
 .agentail-light .agentail-tokens-column .agentail-tokens-fill-codex { background-color: rgba(34, 163, 151, 0.45); }
+.agentail-light .agentail-tokens-column .agentail-tokens-fill-antigravity { background-color: rgba(88, 86, 214, 0.45); }
 .agentail-light .agentail-tokens-on .agentail-tokens-fill-claude { background-color: #d4603f; }
 .agentail-light .agentail-tokens-on .agentail-tokens-fill-codex { background-color: #22a397; }
+.agentail-light .agentail-tokens-on .agentail-tokens-fill-antigravity { background-color: #5856d6; }
 .agentail-light .agentail-seg { color: #3d3d42; }
 .agentail-light .agentail-seg-on,
 .agentail-light .agentail-seg-on:hover,
