@@ -4,8 +4,7 @@
 
 **Linux 上的 AI 编程 agent 状态灵动岛。**
 
-本机和每台 SSH 服务器上的 AI 编程 agent，都汇总在 GNOME 顶栏里，
-额度和 Token 消耗点一下就能看到。
+你的 AI 编程 agent —— 本机和每台 SSH 服务器上的。
 
 [English](README.md) · 简体中文
 

@@ -4,8 +4,7 @@
 
 **The AI coding agent status island for Linux.**
 
-Your AI coding agents — on your desktop and on every SSH server — in the GNOME top bar,
-with usage limits and token counts one click away.
+Your AI coding agents — on your desktop and on every SSH server.
 
 English · [简体中文](README.zh-CN.md)
 
