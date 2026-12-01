@@ -1164,6 +1164,10 @@ class AgentailIndicator extends PanelMenu.Button {
             top.add_child(label(when, 'agentail-age'));
         box.add_child(top);
         for (const r of c.rows) {
+            if (r.heading) {  // a group of windows (model.windowRows): plain text from the daemon
+                box.add_child(label(r.heading, 'agentail-usage-group', {ellipsize: true}));
+                continue;
+            }
             const row = hbox('agentail-usage-row', {x_expand: true});
             // A minimum, not a width: the estimate must never cut a label short.
             const name = label(r.label, 'agentail-usage-label');

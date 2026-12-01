@@ -265,8 +265,21 @@ test('usage: plan names and per-model windows', () => {
     ok(c.labelWidth > 34, 'the label column grows for a labelled window');
     eq(M.usageLabelWidth(['5h', 'Week']), 34);
     eq(M.usageLabelWidth(['x'.repeat(80)]), 130);
-    const junk = withUsage([usage('local', 'codex', [{...win(1, 300), label: 'a\nb'}, {...win(1, 300), label: 7}])]);
-    eq(M.usageCards(junk, NOW)[0].rows.map(r => r.label), ['5h · a b', '5h · 7']);
+    const junk = withUsage([usage('local', 'codex', [{...win(1, 300), label: 'a\nb'}, win(1, 10080)])]);
+    eq(M.usageCards(junk, NOW)[0].rows.map(r => r.label), ['5h · a b', 'Week']);
+});
+
+test('usage: several named groups get a heading each (Antigravity)', () => {
+    const g = (pct, minutes, name) => ({...win(pct, minutes, NOW + 3600), label: name});
+    const st = withUsage([usage('local', 'antigravity', [g(0, 300, 'Claude and GPT'), g(6, 300, 'Gemini'),
+        g(0, 10080, 'Claude and GPT'), g(1, 10080, 'Gemini')])]);
+    const [c] = M.usageCards(st, NOW);
+    eq(c.rows.map(r => r.heading ?? [r.label, r.percent]),
+        ['Claude and GPT', ['5h', 0], ['Week', 0], 'Gemini', ['5h', 6], ['Week', 1]]);
+    eq(c.labelWidth, M.usageLabelWidth(['5h', 'Week']));  // headings do not widen the column
+    // Junk labels are cleaned in headings too.
+    const junk = withUsage([usage('local', 'antigravity', [g(1, 300, 'a\nb'), g(1, 300, 7)])]);
+    eq(M.usageCards(junk, NOW)[0].rows.map(r => r.heading ?? r.label), ['7', '5h', 'a b', '5h']);
 });
 
 test('usage: one card per account, hosts named only when there are several', () => {

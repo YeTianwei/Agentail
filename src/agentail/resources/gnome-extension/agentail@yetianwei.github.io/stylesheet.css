@@ -251,6 +251,7 @@
 .agentail-usage-text-crit { color: #ff938a; }
 .agentail-usage-text-off { color: #9a9aa0; }
 .agentail-usage-reset { font-size: 11.5px; color: #8e8e94; }
+.agentail-usage-group { font-size: 11.5px; font-weight: bold; color: #9a9aa0; padding-top: 2px; }
 .agentail-card-stale .agentail-usage-fill { background-color: #77767b; }
 .agentail-seg-row { spacing: 4px; padding: 0 2px; }
 .agentail-seg { padding: 3px 10px; border-radius: 8px; font-size: 12px; color: #c0bfc4; }
@@ -393,6 +394,7 @@
 .agentail-light .agentail-usage-text-crit { color: #c01c28; }
 .agentail-light .agentail-usage-text-off { color: #77767b; }
 .agentail-light .agentail-usage-reset { color: #77767b; }
+.agentail-light .agentail-usage-group { color: #5e5c64; }
 .agentail-light .agentail-card-stale .agentail-usage-fill { background-color: #9a9996; }
 .agentail-light .agentail-switch-button:hover, .agentail-light .agentail-switch-button:focus { background-color: rgba(0, 0, 0, 0.05); }
 .agentail-light .agentail-switch-status { color: #c64600; }

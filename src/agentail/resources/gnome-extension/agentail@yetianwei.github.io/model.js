@@ -527,8 +527,8 @@ export function usageLabelWidth(labels, charWidth = 6.6, min = 34, max = 130) {
     return Math.min(max, Math.max(min, Math.ceil(longest * charWidth + 4)));
 }
 
-function usageRow(w, now) {
-    const scope = clean(w.label, 24);
+function usageRow(w, now, withScope = true) {
+    const scope = withScope ? clean(w.label, 24) : '';
     const label = scope ? `${windowLabel(w.window_minutes)} · ${scope}` : windowLabel(w.window_minutes);
     const resetsAt = typeof w.resets_at === 'number' && w.resets_at > 0 ? w.resets_at : 0;
     if (resetsAt && resetsAt <= now) {
@@ -543,6 +543,32 @@ function usageRow(w, now) {
         level: percent >= USAGE_CRIT ? 'crit' : percent >= USAGE_WARN ? 'warn' : 'ok',
         resetText: resetsAt ? _('resets in {time}', {time: durationText(resetsAt - now)}) : '',
     };
+}
+
+// The rows for a card's windows. When every window belongs to a named group and there are
+// several groups (Antigravity: "Gemini", "Claude and GPT", each with a 5h and a weekly
+// window), each group gets a heading row ({heading}) and its windows are labelled "5h" /
+// "Week" only: "Week · Claude and GPT" in the label column would push the bars and the
+// reset times out of the card. One labelled window among plain ones (Claude's
+// "Week · Fable") keeps the "Week · Fable" label.
+function windowRows(windows, now) {
+    const scopes = windows.map(w => clean(w.label, 24));
+    if (windows.length < 2 || !scopes.every(s => s) || new Set(scopes).size < 2)
+        return windows.map(w => usageRow(w, now));
+    const groups = new Map();
+    windows.forEach((w, i) => {
+        if (!groups.has(scopes[i]))
+            groups.set(scopes[i], []);
+        groups.get(scopes[i]).push(w);
+    });
+    const minutes = w => typeof w.window_minutes === 'number' ? w.window_minutes : Infinity;
+    const rows = [];
+    for (const name of [...groups.keys()].sort((a, b) => a.localeCompare(b))) {
+        rows.push({heading: name});
+        const members = groups.get(name).slice().sort((a, b) => minutes(a) - minutes(b));
+        rows.push(...members.map(w => usageRow(w, now, false)));
+    }
+    return rows;
 }
 
 // "$8.61", "12.5 EUR", "40" (credits): an amount from the daemon, never trusted text.
@@ -699,7 +725,7 @@ export function usageCards(state, now) {
         for (const members of groups) {
             const {u, ts, host, windows} = members[0];
             const extras = Array.isArray(u.extras) ? u.extras : [];
-            const rows = [...windows.map(w => usageRow(w, now)), ...extras.map(extraRow).filter(r => r)];
+            const rows = [...windowRows(windows, now), ...extras.map(extraRow).filter(r => r)];
             const hosts = [...new Set(members.map(m => m.host))]
                 .sort((a, b) => Number(b === 'local') - Number(a === 'local'));
             const local = hosts.includes('local');
@@ -716,7 +742,7 @@ export function usageCards(state, now) {
                     : ts > 0 ? _('updated {age} ago', {age: ageText(ts, now)}) : '',
                 stale: !(ts > 0) || now - ts > USAGE_STALE_S,
                 rows,
-                labelWidth: usageLabelWidth(rows.map(r => r.label)),
+                labelWidth: usageLabelWidth(rows.filter(r => !r.heading).map(r => r.label)),
             });
         }
     }
