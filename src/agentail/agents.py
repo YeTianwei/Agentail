@@ -17,6 +17,11 @@ Config dirs moved by an environment variable (``CODEX_HOME``, ``CLAUDE_CONFIG_DI
 usually set in the user's shell, which the systemd daemon does not see. ``install-local``
 run from a shell therefore records the dir it used (``DIRS_FILE``), and ``home()`` falls back
 to that record when its own environment does not set the variable.
+
+An agent counts as used on a machine when its config dir exists (``used()``), unless the
+spec lists ``markers``: then one of those paths inside the dir must exist. That is for a
+dir several agents share (``~/.gemini``: Gemini CLI and Antigravity), where the dir alone
+says nothing about which of them runs here.
 """
 
 from __future__ import annotations
@@ -52,6 +57,13 @@ def recorded_dirs() -> dict[str, str]:
     return {k: v for k, v in data.items() if isinstance(v, str) and Path(v).is_absolute()}
 
 
+def dir_used(home: Path, markers: tuple[str, ...] = ()) -> bool:
+    """``home`` exists, or with ``markers``, one of them exists inside it."""
+    if markers:
+        return any((home / m).exists() for m in markers)
+    return home.is_dir()
+
+
 @dataclass(frozen=True)
 class AgentSpec:
     name: str  # wire name: --agent, hosts.toml, session keys
@@ -71,6 +83,8 @@ class AgentSpec:
     approval_event: str = ""
     approval_timeout_s: int = 0
     approval_wait_s: int = 0
+    # Paths relative to the config dir, any of which means "used here"; empty: the dir does.
+    markers: tuple[str, ...] = ()
 
     def env_home(self) -> Path | None:
         """The dir this process's environment points to, None if the variable is unset."""
@@ -97,6 +111,10 @@ class AgentSpec:
 
     def config_path(self, recorded: bool = True) -> Path:
         return self.home(recorded) / self.config_file
+
+    def used(self, recorded: bool = True) -> bool:
+        """Whether the agent is used on this machine (module docstring)."""
+        return dir_used(self.home(recorded), self.markers)
 
     def events(self) -> list[str]:
         """Every event our entries are registered for, the wait-mode one included."""
@@ -185,5 +203,8 @@ def display_name(name: str) -> str:
 def dir_hint() -> str:
     """The config dirs we look for, for "nothing found" messages."""
     return ", ".join(
-        f"~/{a.dir_default}" + (f" (${a.dir_env})" if a.dir_env else "") for a in AGENTS
+        f"~/{a.dir_default}"
+        + (f"/{a.markers[0]}" if a.markers else "")
+        + (f" (${a.dir_env})" if a.dir_env else "")
+        for a in AGENTS
     )

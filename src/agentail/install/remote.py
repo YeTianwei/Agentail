@@ -83,7 +83,7 @@ MIN_PYTHON = (3, 6)
 REMOTE_HOOK_PATH = f"~/.agentail/{paths.HOOK_FILENAME}"  # in hook commands; the shell expands ~
 CONNECT_WAIT_S = 30.0
 
-# $1 = the per-user runtime base (paths.RUN_USER_DIR), then 5 arguments per agent.
+# $1 = the per-user runtime base (paths.RUN_USER_DIR), then 6 arguments per agent.
 PROBE_SCRIPT = r"""
 run_base=$1; shift
 echo "uid=$(id -u)"
@@ -103,16 +103,28 @@ fi
 if [ -d "$run_base/$(id -u)" ]; then echo run_user=yes; else echo run_user=no; fi
 echo "home_fs=$(stat -f -c %T "$HOME" 2>/dev/null)"
 # Arguments: per agent, name, env var overriding its config dir (or ""), the dir relative
-# to $HOME, its binary, and "parent" if the env var replaces $HOME rather than the dir.
-while [ $# -ge 5 ]; do
-  a=$1; var=$2; rel=$3; bin=$4; kind=$5; shift 5
+# to $HOME, its binary, "parent" if the env var replaces $HOME rather than the dir, and
+# its markers joined by ":" ("": the dir itself means the agent is used; AgentSpec.markers).
+while [ $# -ge 6 ]; do
+  a=$1; var=$2; rel=$3; bin=$4; kind=$5; marks=$6; shift 6
   dir=
   if [ -n "$var" ]; then dir=$(printenv "$var" 2>/dev/null); fi
   case $dir in "~") dir=$HOME;; "~"/*) dir=$HOME/${dir#"~/"};; esac
   if [ -n "$dir" ] && [ "$kind" = parent ]; then dir=$dir/$rel; fi
   [ -n "$dir" ] || dir=$HOME/$rel
   echo "${a}_home=$dir"
-  if [ -d "$dir" ]; then echo "${a}_dir=yes"; fi
+  used=
+  if [ -n "$marks" ]; then
+    rest=$marks
+    while [ -n "$rest" ]; do
+      m=${rest%%:*}
+      case $rest in *:*) rest=${rest#*:};; *) rest=;; esac
+      if [ -n "$m" ] && [ -e "$dir/$m" ]; then used=yes; fi
+    done
+  elif [ -d "$dir" ]; then
+    used=yes
+  fi
+  if [ -n "$used" ]; then echo "${a}_dir=yes"; fi
   p=$(command -v "$bin" 2>/dev/null)
   if [ -z "$p" ] && [ -x "$HOME/.local/bin/$bin" ]; then p=$HOME/.local/bin/$bin; fi
   echo "${a}_bin=$p"
@@ -354,7 +366,7 @@ def _own_socks(
 
 def probe_args() -> list[str]:
     """PROBE_SCRIPT's arguments: the runtime base, then per agent its name, dir env var,
-    dir under $HOME, binary and kind."""
+    dir under $HOME, binary, kind and markers."""
     return [paths.RUN_USER_DIR] + [
         f
         for a in registry.AGENTS
@@ -364,6 +376,7 @@ def probe_args() -> list[str]:
             a.dir_default,
             a.binary,
             "parent" if a.dir_env_is_parent else "dir",
+            ":".join(a.markers),
         )
     ]
 

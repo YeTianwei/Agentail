@@ -81,7 +81,11 @@ def test_dir_env_expansion_and_parent(isolated_home, monkeypatch):
 
 def test_probe_script_env_kinds(isolated_home):
     def homes(env):
-        args = ["/run/user", "a", "A_DIR", ".a", "a", "dir", "b", "B_HOME", ".b", "b", "parent"]
+        args = [
+            "/run/user",
+            "a", "A_DIR", ".a", "a", "dir", "",
+            "b", "B_HOME", ".b", "b", "parent", "",
+        ]  # fmt: skip
         full = {"PATH": "/usr/bin:/bin", "HOME": str(isolated_home), **env}
         res = subprocess.run(
             sh_script(PROBE_SCRIPT, *args), capture_output=True, text=True, env=full, timeout=30
@@ -96,3 +100,54 @@ def test_probe_script_env_kinds(isolated_home):
     assert homes({}) == {"a_home": f"{h}/.a", "b_home": f"{h}/.b"}
     assert homes({"A_DIR": "~/x", "B_HOME": "~"}) == {"a_home": f"{h}/x", "b_home": f"{h}/.b"}
     assert homes({"B_HOME": "/srv/u"})["b_home"] == "/srv/u/.b"
+
+
+def test_markers_decide_whether_a_shared_dir_is_used(isolated_home):
+    plain = _spec()
+    marked = _spec(markers=("tool-a", "conf/a.json"))
+    assert not plain.used() and not marked.used()
+    (isolated_home / ".x").mkdir()
+    assert plain.used()
+    assert not marked.used()  # the dir alone (another agent's files) is not enough
+    (isolated_home / ".x" / "other-agent.json").write_text("{}")
+    assert not marked.used()
+    (isolated_home / ".x" / "conf").mkdir()
+    (isolated_home / ".x" / "conf" / "a.json").write_text("{}")
+    assert marked.used()
+    target = local.Target("x", marked.config_path(), marked.home(), lambda d: d, marked.markers)
+    assert target.used()
+    gone = local.Target("x", marked.config_path(), isolated_home / "no", lambda d: d, ("a",))
+    assert not gone.used()
+
+
+def test_probe_script_markers(isolated_home):
+    shared = isolated_home / ".shared"
+    shared.mkdir()
+    (shared / "b-state").mkdir()
+
+    def used():
+        args = [
+            "/run/user",
+            "a", "", ".shared", "a", "dir", "a.json:a-cache",
+            "b", "", ".shared", "b", "dir", "b-state",
+            "c", "", ".shared", "c", "dir", "",
+            "d", "", ".missing", "d", "dir", "",
+        ]  # fmt: skip
+        full = {"PATH": "/usr/bin:/bin", "HOME": str(isolated_home)}
+        res = subprocess.run(
+            sh_script(PROBE_SCRIPT, *args), capture_output=True, text=True, env=full, timeout=30
+        )
+        assert res.returncode == 0, res.stderr
+        return sorted(ln.split("_dir=")[0] for ln in res.stdout.splitlines() if "_dir=yes" in ln)
+
+    assert used() == ["b", "c"]
+    (shared / "a-cache").write_text("")
+    assert used() == ["a", "b", "c"]
+
+
+def test_probe_args_carry_markers():
+    args = probe_args()
+    assert len(args) - 1 == 6 * len(agents.AGENTS)
+    for i, spec in enumerate(agents.AGENTS):
+        assert args[1 + 6 * i] == spec.name
+        assert args[6 + 6 * i] == ":".join(spec.markers)

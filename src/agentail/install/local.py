@@ -237,8 +237,13 @@ def unified_diff(path: Path, old: str | None, new: str | None) -> str:
 class Target:
     agent: str
     path: Path  # config file we edit
-    home: Path  # the agent's config dir; its presence means "agent is used here"
+    home: Path  # the agent's config dir
     merge: Callable[[dict[str, Any]], dict[str, Any]]
+    markers: tuple[str, ...] = ()  # AgentSpec.markers
+
+    def used(self) -> bool:
+        """The agent is used here (``agents.dir_used``)."""
+        return registry.dir_used(self.home, self.markers)
 
 
 def hook_dest() -> Path:
@@ -269,7 +274,7 @@ def targets(python: str, hook_path: str, sock: str, recorded: bool = True) -> di
         return run
 
     return {
-        a.name: Target(a.name, a.config_path(recorded), a.home(recorded), merge(a))
+        a.name: Target(a.name, a.config_path(recorded), a.home(recorded), merge(a), a.markers)
         for a in registry.AGENTS
     }
 
@@ -387,7 +392,7 @@ def install_local(
     if agents:
         selected = [all_targets[a] for a in agents]
     else:
-        selected = [t for t in all_targets.values() if t.home.is_dir()]
+        selected = [t for t in all_targets.values() if t.used()]
         if not selected:
             out(f"No agent config found ({registry.dir_hint()}). Use --agent to install anyway.")
             return 1

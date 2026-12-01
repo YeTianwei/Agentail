@@ -152,7 +152,7 @@ def run_setup(
     all_targets = local.targets(
         local.local_python(), str(local.hook_dest()), str(paths.local_sock())
     )
-    todo = [a for a, t in all_targets.items() if t.home.is_dir() and a not in done]
+    todo = [a for a, t in all_targets.items() if t.used() and a not in done]
     if todo:
         if local.install_local(agents=todo, out=out) == 0:
             state["agents"] = [*done, *todo]

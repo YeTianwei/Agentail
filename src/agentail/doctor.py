@@ -127,8 +127,11 @@ def _command_problem(commands: Iterable[str], where: str = "hook commands") -> s
 
 def _check_agent_hooks(agent: str, path: Path, home: Path) -> list[Check]:
     name = f"{agent} hooks"
-    if not home.is_dir():
-        return [Check(name, INFO, f"{home} not found; {agent} is not used here")]
+    spec = registry.get(agent)
+    assert spec is not None
+    if not registry.dir_used(home, spec.markers):
+        where = f"{home}/{spec.markers[0]}" if spec.markers else str(home)
+        return [Check(name, INFO, f"{where} not found; {agent} is not used here")]
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -143,8 +146,6 @@ def _check_agent_hooks(agent: str, path: Path, home: Path) -> list[Check]:
             )
         ]
     ours = _our_commands(doc if isinstance(doc, dict) else {})
-    spec = registry.get(agent)
-    assert spec is not None
     wanted = spec.events()
     if not ours:
         return [Check(name, WARN, f"not installed in {path}", "agentail install-local")]
@@ -319,7 +320,7 @@ def _daemon_finds(codex: str) -> bool:
 def _codex_path_check(saved: str | None) -> list[Check]:
     spec = registry.get("codex")
     here = shellenv.shell_codex()
-    if spec is None or not (saved or (here and spec.home().is_dir())):
+    if spec is None or not (saved or (here and spec.used())):
         return []
     name, hint = "codex path", "agentail install-local"
     if saved and not shellenv.executable(saved):
@@ -391,7 +392,7 @@ def shell_env_checks() -> list[Check]:
 
 def local_checks() -> list[Check]:
     checks = []
-    used = any(a.home().is_dir() for a in registry.AGENTS)
+    used = any(a.used() for a in registry.AGENTS)
     dest = hook_dest()
     if not dest.is_file():
         checks.append(
@@ -451,7 +452,7 @@ def usage_api_checks(snapshot: dict[str, Any] | None, now: float | None = None) 
     if not switches.enabled:
         return [Check("usage limits", INFO, "off ([usage] enabled = false)", "agentail usage on")]
     spec = registry.get("claude")
-    if spec is None or not spec.home().is_dir():
+    if spec is None or not spec.used():
         return []
     checks = []
     local = _usage_api_check(switches, snapshot, time.time() if now is None else now)
