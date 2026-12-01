@@ -44,7 +44,12 @@ The hook command carries one `--sock` per receiver, e.g.
   file on a shared NFS `$HOME`) works on hosts that give the user different uids. It is single
   quoted in the command, so no shell touches it.
 - Duplicate paths (after expansion) receive one message.
-- The script carries `HOOK_VERSION` (2 since 0.0.4: several `--sock`, `{uid}`). `add-host`
+- `--keep KEY` (repeatable, `HOOK_VERSION` 4): the script forwards only those top-level keys
+  of a JSON object payload as `stdin`, and `""` for any other payload. The installer uses it for
+  Antigravity CLI's status line (`--keep plan_tier`): its input also holds the account's e-mail,
+  which must not leave the machine.
+- The script carries `HOOK_VERSION` (2 since 0.0.4: several `--sock`, `{uid}`; 3: `--mode wait`;
+  4: `--keep`). `add-host`
   refuses a server whose script is newer than its own, and a daemon's first-start refresh never
   replaces a newer script: a script that does not understand another desktop's entries would
   drop that desktop's events.

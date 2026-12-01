@@ -68,7 +68,11 @@ agy 的位置:CLI 安装器装在 `~/.local/bin/agy`;VS Code 扩展(1.13.0)自�
 ## 5. 界面
 
 - 设置页 "Usage limits" 组里,Claude 那组下面一组 "Antigravity's limits from agy":一行说明何时运行,开关 "This computer" / "Servers"(没有服务器时服务器开关灰色)。只在本机或某台服务器装了 Antigravity(daemon 报 `used`),或某个开关已打开时显示。本机开关下显示上次运行时间,或为什么没有结果(没装 agy、没有额度、没登录、失败)。
-- 额度卡片和其他 agent 一样:"5h · Gemini"、"Week · Claude and GPT" 等,没有套餐名。登录失效时写 "sign-in expired · run agy once"。
+- 额度卡片和其他 agent 一样:多个模型组时按组分段("Gemini" 下 5h / Week,没用过的组一行 "not used yet")。登录失效时写 "sign-in expired · run agy once"。
+- **套餐名**(2026-12-01 你决定:和 Claude、Codex 一致,标题写 "Antigravity · Pro"):`agy -p` 的只读命令都不给套餐名(`/usage`、`/credits`、`/model`、`/help` 实测,agy 1.5.21),只有 agy CLI 的 statusLine 输入有 `plan_tier` [文档:cli/statusline]。所以安装器像 Claude 那样包装 `~/.gemini/antigravity-cli/settings.json` 的 `statusLine`(只在 `~/.gemini/antigravity-cli` 存在的机器上,本机和服务器都是):用户自己的状态栏命令照常运行、输出不变;用户没有时我们加一个 `stack_with_default: true` 的,内置状态栏保留,我们的命令什么都不输出。
+  - statusLine 输入里还有账号的 `email`。hook 命令带 `--keep plan_tier`(hook 脚本的通用参数,`HOOK_VERSION` 4):脚本只把 `plan_tier` 发出去,邮箱不离开这台机器;daemon 的 `--record` 对这条消息也只写 plan(共享 HOME 上若还是旧 hook 脚本,也不会落盘)。
+  - daemon 按主机记住最新的套餐名,放到这台主机的 agy 读数上;读数存进 `usage.json`,所以重启后还在。先到的套餐名等第一份读数。只有在终端里用过 `agy` 才会有:App 和 VS Code 扩展不运行 statusLine。
+  - statusLine 的 `quota` 不用:额度仍只来自 `agy -p /usage`,默认关闭。
 - CLI:`agentail usage-api on|off|status [--servers|--all] --agent antigravity`(不带 `--agent` 仍是 Claude)。
 - doctor:`antigravity usage`(本机,关闭 / 上次运行 / 没装 agy / 没有额度 / 没登录 / 失败)、`antigravity usage servers`(有装了 Antigravity 的服务器时)。
 - `install-local`:Antigravity 在本机用过、两个键都没写过时打印一行提示;打开后打印完整说明。
@@ -79,3 +83,5 @@ agy 的位置:CLI 安装器装在 `~/.local/bin/agy`;VS Code 扩展(1.13.0)自�
 - 企业账号(没有按模型的额度)和 API key 账号的真实输出。
 - 服务器:只装了 VS Code 扩展时 `~/.gemini/bin/agy` 是否存在、能否在 ssh 下直接运行并共用登录;App 的 "Connect over SSH" 装的 `~/.antigravity-hub-server` 里有没有 agy。
 - `remaining_amount`(没有总量时算不出百分比)会不会出现;现在只认 `remaining_fraction`。
+- `plan_tier` 除文档例子 "Pro" 外的取值(Ultra、免费账号?);我们小写、空格换成 `_`,面板首字母大写。
+- 用户没有自己的状态栏时,我们加的空输出命令(`stack_with_default`)会不会在内置状态栏下多出一个空行。
