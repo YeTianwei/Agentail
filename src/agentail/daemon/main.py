@@ -52,6 +52,7 @@ from agentail.daemon.state import Change, Retention, SessionKey, Store
 from agentail.daemon.token_stats import TokenStats
 from agentail.daemon.tunnels import TunnelStatus, TunnelSupervisor
 from agentail.daemon.uiapi import UiServer, session_to_dict, usage_to_dict
+from agentail.daemon.usage_antigravity import AntigravityUsage
 from agentail.daemon.usage_codex import read_codex_usage
 from agentail.protocol import HookMessage
 from agentail.usage import (
@@ -167,6 +168,15 @@ class Daemon:
             "detail": "",
             "servers": False,
         }
+        # Antigravity's limits from its own CLI (usage_antigravity): both switches off until
+        # the user turns them on.
+        self.antigravity = AntigravityUsage(
+            on_reading=self._on_agy_usage,
+            on_status=self._publish_agy_status,
+            drop_source=self._drop_usage_from,
+            host_state=lambda alias: self.hosts.get(alias, {}).get("state"),
+            ssh=ssh,
+        )
         # [notifications] details: notify messages ask clients to show prompt and command.
         self.notify = NotifySwitches()
         # [approvals] enabled: permission requests may wait for an answer from the panel.
@@ -244,6 +254,8 @@ class Daemon:
                 if event is not None and event.kind is EventKind.STOP:
                     if self._remote_claude_needed(st, now):
                         st.sched.record_stop(now)
+        if event is not None and msg.agent == "antigravity":
+            self.antigravity.on_event(source, event.kind)
         if event is not None and event.kind is EventKind.STOP and msg.agent == "claude":
             # Any host counts: the servers are assumed to use the same account.
             self._claude_schedule.record_stop(time.monotonic())
@@ -336,7 +348,10 @@ class Daemon:
             "sessions": [session_to_dict(s) for s in self.store.sessions.values()],
             "hosts": list(self.hosts.values()),
             "usage": [usage_to_dict(r) for r in self.usage.readings.values()],
-            "usage_api": {"claude": dict(self.claude_api_status)},
+            "usage_api": {
+                "claude": dict(self.claude_api_status),
+                "antigravity": dict(self.antigravity.status),
+            },
             "settings": self.settings(),
             "approvals": [pending_to_dict(p) for p in self.approvals.pending.values()],
             "tokens": self.tokens.summary(),
@@ -426,6 +441,9 @@ class Daemon:
         now = time.monotonic()
         if self._claude_api_on and self._claude_schedule.panel_opened(now):
             self._start_claude_query(now)
+        self.antigravity.panel_opened(
+            {k.host for k in self.usage.readings if k.agent == "antigravity"}
+        )
         for alias in list(self.remotes):
             st = self._remote_claude_state(alias)
             if st is not None:
@@ -659,6 +677,7 @@ class Daemon:
                         task.cancel()
                     self._drop_usage_from(SOURCE_SERVER_API)
             self._publish_claude_api_status(self.claude_api_status)
+            self.antigravity.configure(switches.agy_local, switches.agy_servers)
             on = switches.local
             if on != self._claude_api_on:
                 self._claude_api_on = on
@@ -737,6 +756,18 @@ class Daemon:
             return
         self._set_claude_api_status(claude_api.OK)
         self._on_usage(reading, full=True)
+
+    # -- Antigravity (daemon/usage_antigravity.py) -----------------------------------------
+
+    def _on_agy_usage(self, reading: UsageReading) -> None:
+        if self._usage_on:
+            self._on_usage(reading, full=True)
+
+    def _publish_agy_status(self, status: dict[str, Any]) -> None:
+        if self.ui is not None:
+            self.ui.broadcast(
+                {"type": "usage_api_status", "agent": "antigravity", "status": status}
+            )
 
     def _set_usage_on(self, on: bool) -> None:
         """``[usage] enabled`` changed. Off: stop every query and forget every reading, so the
@@ -956,6 +987,7 @@ class Daemon:
             if alias not in self.remotes:
                 await self._start_host(host)
         self.tokens.set_hosts({alias: r.host for alias, r in self.remotes.items()})
+        self.antigravity.set_hosts({alias: r.host for alias, r in self.remotes.items()})
 
     # -- sessions on disk ----------------------------------------------------------
     #
@@ -1083,6 +1115,7 @@ class Daemon:
                     self._sync_claude_api()
                     self._sync_remote_codex()
                     self._sync_remote_claude()
+                    self.antigravity.tick()
                     self.tokens.tick()
                     if time.monotonic() >= self._codex_usage_due:
                         await self._read_codex_usage()
@@ -1101,6 +1134,7 @@ class Daemon:
             ):
                 if task is not None:
                     task.cancel()
+            self.antigravity.close()
             # Waiting hooks get "no opinion" now, so their connections end before the listeners.
             self.approvals.withdraw_all()
             self._save_sessions()

@@ -175,16 +175,22 @@ class UsageSwitches:
     Claude Code's login to ask Anthropic for Claude's limits (docs/usage-api-design.md)? Both
     are off until the user turns them on; None means the user has not chosen (install-local
     then mentions the switch). They only count while ``enabled`` is on.
+    ``antigravity_agy`` / ``antigravity_agy_servers``: may the daemon run Antigravity's own
+    ``agy -p /usage`` for its limits (docs/usage-antigravity.md)? Same rules.
 
         [usage]
         enabled = true             # false: no usage limits in Agentail
         claude_api = true          # this computer's login
         claude_api_servers = true  # each server's own login, over ssh
+        antigravity_agy = true          # run agy on this computer
+        antigravity_agy_servers = true  # run agy on each server, over ssh
     """
 
     claude_api: bool | None = None
     claude_api_servers: bool | None = None
     enabled: bool = True
+    antigravity_agy: bool | None = None
+    antigravity_agy_servers: bool | None = None
 
     @property
     def local(self) -> bool:
@@ -197,6 +203,18 @@ class UsageSwitches:
     @property
     def decided(self) -> bool:
         return self.claude_api is not None or self.claude_api_servers is not None
+
+    @property
+    def agy_local(self) -> bool:
+        return self.enabled and self.antigravity_agy is True
+
+    @property
+    def agy_servers(self) -> bool:
+        return self.enabled and self.antigravity_agy_servers is True
+
+    @property
+    def agy_decided(self) -> bool:
+        return self.antigravity_agy is not None or self.antigravity_agy_servers is not None
 
 
 def load_usage_switches(path: Path | None = None) -> UsageSwitches:
@@ -216,7 +234,11 @@ def load_usage_switches(path: Path | None = None) -> UsageSwitches:
         return value if isinstance(value, bool) else None
 
     return UsageSwitches(
-        choice("claude_api"), choice("claude_api_servers"), usage.get("enabled") is not False
+        choice("claude_api"),
+        choice("claude_api_servers"),
+        usage.get("enabled") is not False,
+        choice("antigravity_agy"),
+        choice("antigravity_agy_servers"),
     )
 
 
@@ -439,9 +461,13 @@ def set_claude_usage_api(
     *,
     servers: bool | None = None,
     enabled: bool | None = None,
+    agent: str = "claude",
 ) -> None:
     """Write ``[usage] claude_api`` (``on``), ``claude_api_servers`` (``servers``) and
-    ``enabled``; None leaves that key alone. The rest of config.toml is kept."""
+    ``enabled``; None leaves that key alone. With ``agent="antigravity"``, ``on`` and
+    ``servers`` write ``antigravity_agy`` and ``antigravity_agy_servers`` instead. The rest of
+    config.toml is kept."""
+    local_key, servers_key = USAGE_KEYS[agent]
     path = path or paths.settings_file()
     doc = _load_doc(path)
     usage = doc.get("usage")
@@ -449,12 +475,19 @@ def set_claude_usage_api(
         usage = tomlkit.table()
         doc.append("usage", usage)
     if on is not None:
-        usage["claude_api"] = on
+        usage[local_key] = on
     if servers is not None:
-        usage["claude_api_servers"] = servers
+        usage[servers_key] = servers
     if enabled is not None:
         usage["enabled"] = enabled
     _write_doc(path, doc)
+
+
+# The [usage] keys of each agent's query switches: (this computer, the servers).
+USAGE_KEYS = {
+    "claude": ("claude_api", "claude_api_servers"),
+    "antigravity": ("antigravity_agy", "antigravity_agy_servers"),
+}
 
 
 def _load_doc(path: Path) -> tomlkit.TOMLDocument:

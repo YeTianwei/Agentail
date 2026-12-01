@@ -103,12 +103,16 @@ SOURCE_SERVER_API = "server_api"  # the same, with a server's own login, over ss
 SOURCE_STATUS_LINE = "status_line"  # Claude's statusLine input, from a terminal session
 SOURCE_APP_SERVER = "app_server"  # codex app-server
 SOURCE_SESSION_FILES = "session_files"  # Codex's rollout files
+SOURCE_AGY = "agy"  # Antigravity's `agy -p /usage`, run on this computer
+SOURCE_SERVER_AGY = "server_agy"  # the same, run on a server over ssh
 SOURCES = (
     SOURCE_API,
     SOURCE_SERVER_API,
     SOURCE_STATUS_LINE,
     SOURCE_APP_SERVER,
     SOURCE_SESSION_FILES,
+    SOURCE_AGY,
+    SOURCE_SERVER_AGY,
 )
 
 

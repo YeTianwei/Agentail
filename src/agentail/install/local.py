@@ -313,11 +313,12 @@ def remember_dirs(agents: list[str]) -> None:
 
 
 def _remember_shell_env(out: Out) -> None:
-    """Record this shell's ``codex`` and proxy variables for the daemon (shellenv). Only the
-    names of the variables are printed: a proxy URL may hold a password."""
+    """Record this shell's ``codex``, ``agy`` and proxy variables for the daemon (shellenv).
+    Only the names of the variables are printed: a proxy URL may hold a password."""
     record = shellenv.remember()
-    if "codex" in record:
-        out(f"codex for the daemon: {record['codex']}")
+    for name in shellenv.BINARIES:
+        if name in record:
+            out(f"{name} for the daemon: {record[name]}")
     if "proxy" in record:
         out(f"proxy variables for the daemon: {', '.join(record['proxy'])}")
 
