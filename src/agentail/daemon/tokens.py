@@ -35,7 +35,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
-AGENTS = ("claude", "codex")
+AGENTS = ("claude", "codex", "antigravity")
 LOCAL_STORE = "local"
 DEFAULT_KEEP_DAYS = 400
 MAX_COUNT = 10**10

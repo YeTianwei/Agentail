@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""agentail token scanner -- reads the token counts that Claude Code and Codex write into
-their own session files, and nothing else.
+"""agentail token scanner -- reads the token counts that Claude Code, Codex and Antigravity
+write into their own session files, and nothing else.
 
 One program for both sides (docs/token-stats-design.md, section 4): the local daemon loads
 this file and calls ``scan()`` in a thread; on a server the daemon runs it with the
 interpreter add-host recorded (``python3 -c <this file's text>``) over ssh. A request
 arrives as JSON on stdin, the answer leaves as JSON on stdout:
 
-    request  {"v": 1, "agents": ["claude", "codex"], "cursor": <the last answer's cursor
+    request  {"v": 1, "agents": ["claude", "codex", "antigravity"], "cursor": <the last answer's cursor
               or null>, "limit": 20000, "budget_s": 20}
     answer   {"v": 1, "records": [RECORD...], "cursor": {...}, "more": false,
               "skipped_zst": 0}
@@ -49,17 +49,18 @@ SCANNER_VERSION = 1
 DEFAULT_LIMIT = 20000
 MAX_LIMIT = 100000
 DEFAULT_BUDGET_S = 20.0
-MAX_COUNT = 10 ** 10
+MAX_COUNT = 10**10
 MAX_ID = 128
 MAX_MODEL = 64
 MAX_PROJECT = 64
 MAX_ZST_BYTES = 512 * 1024 * 1024
 ZST_TIMEOUT_S = 60
 
-AGENTS = ("claude", "codex")
-_TS = re.compile(
-    r"^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?$"
-)
+AGENTS = ("claude", "codex", "antigravity")
+# Antigravity's data dirs under ~/.gemini: the App and the IDE extensions, the CLI (agy), the
+# standalone IDE (the hooks doc's transcriptPath, https://antigravity.google/docs/hooks).
+ANTIGRAVITY_DIRS = ("antigravity", "antigravity-cli", "antigravity-ide")
+_TS = re.compile(r"^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?$")
 
 
 # ---- small helpers --------------------------------------------------------------------
@@ -232,6 +233,67 @@ def codex_line(line, ctx, mtime):
     return None
 
 
+# ---- Antigravity ------------------------------------------------------------------------
+
+
+def antigravity_line(line, ctx, mtime, sid):
+    """The RECORD of one line of a conversation's ``transcript.jsonl`` (``sid`` is the
+    conversation id, the name of its brain directory): a model step with token counts,
+    e.g. ``{"type": "PLANNER_RESPONSE", "status": "DONE", "step_index": 29, "created_at":
+    "...Z", "model": "gemini-4-hydrogen-high", "input_tokens": 2346, "output_tokens": 2970,
+    "cache_read_tokens": 36199, ...}``. ``input_tokens`` leaves out the cached part (it stays
+    small while ``cache_read_tokens`` grows through a conversation); there is no cache write
+    or thinking-token count. The step names the response, so a repeated or rewritten line
+    adds nothing.
+
+    TODO(M0): the line format is not documented; this is what App 2.36.0, the VS Code
+    extension 1.13.0 and agy 1.5.21 wrote (checked 2026-12-01)."""
+    if b'"input_tokens"' not in line:
+        return None
+    obj = json.loads(line.decode("utf-8", "replace"))
+    if not isinstance(obj, dict):
+        return None
+    status = obj.get("status")
+    if status is not None and status != "DONE":
+        return None
+    step = obj.get("step_index")
+    if isinstance(step, bool) or not isinstance(step, int) or step < 0:
+        return None
+    counts = [
+        _count(obj.get("input_tokens")),
+        0,
+        _count(obj.get("cache_read_tokens")),
+        _count(obj.get("output_tokens")),
+        0,
+    ]
+    ts = _ts(obj.get("created_at"))
+    rid = "%s#%d" % (sid, step)
+    return _record(
+        "antigravity", rid, sid, ts if ts is not None else mtime, obj.get("model"), None, counts
+    )
+
+
+def _antigravity_parser(sid):
+    return lambda line, ctx, mtime: antigravity_line(line, ctx, mtime, sid)
+
+
+def antigravity_files(home):
+    """(path, parser) of every conversation transcript under ``~/.gemini``. TODO(M0):
+    ``transcript_full.jsonl`` next to it held the same steps so far; it is not read."""
+    out = []
+    for name in ANTIGRAVITY_DIRS:
+        brain = os.path.join(home, ".gemini", name, "brain")
+        try:
+            conversations = sorted(os.listdir(brain))
+        except OSError:
+            continue
+        for sid in conversations:
+            path = os.path.join(brain, sid, ".system_generated", "logs", "transcript.jsonl")
+            if _text(sid, MAX_ID) == sid and os.path.isfile(path):
+                out.append((path, _antigravity_parser(sid)))
+    return out
+
+
 # ---- files ------------------------------------------------------------------------------
 
 
@@ -253,8 +315,11 @@ def _expand(path, home):
 
 def agent_files(agent, environ):
     """(path, parser) of every session file of ``agent`` under its config dir
-    (``CLAUDE_CONFIG_DIR`` / ``CODEX_HOME``, else the default under ``environ``'s HOME)."""
+    (``CLAUDE_CONFIG_DIR`` / ``CODEX_HOME``, else the default under ``environ``'s HOME;
+    Antigravity's dirs have no variable)."""
     home = environ.get("HOME") or os.path.expanduser("~")
+    if agent == "antigravity":
+        return antigravity_files(home)
     if agent == "claude":
         base = _expand(environ.get("CLAUDE_CONFIG_DIR") or "~/.claude", home)
         tops, parser = [os.path.join(base, "projects")], claude_line

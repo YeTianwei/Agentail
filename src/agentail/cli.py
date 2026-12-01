@@ -121,7 +121,7 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument("wait", nargs="*", metavar="AGENT SECONDS", help="with `wait` only")
     tk = sub.add_parser(
         "tokens",
-        help="token counts of Claude Code and Codex, here and on the servers",
+        help="token counts of Claude Code, Codex and Antigravity, here and on the servers",
         description="Without an action: a report of the counts the daemon kept (default: the "
         "last 7 days, by day). on|off|status: token stats at all, or with --servers whether the "
         "servers are scanned too. forget: delete every count kept so far. assign HOST: count on "
@@ -132,7 +132,7 @@ def _build_parser() -> argparse.ArgumentParser:
     tk.add_argument("--by", choices=["day", "week", "session", "model", "host"], default="day")
     tk.add_argument("--days", type=int, default=7, help="days back, today included (default 7)")
     tk.add_argument("--weeks", type=int, default=8, help="with --by week (default 8)")
-    tk.add_argument("--agent", choices=["claude", "codex"])
+    tk.add_argument("--agent", choices=["claude", "codex", "antigravity"])
     tk.add_argument("--limit", type=int, default=20, help="with --by session (default 20)")
     tk.add_argument("--json", action="store_true")
     tk.add_argument("--servers", action="store_true", help="with on|off: the servers' switch")

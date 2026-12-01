@@ -19,3 +19,7 @@
   (https://docs.qoder.com/cli/hooks, 2026-10-08; docs/agent-hooks-notes.md section 4.3), which match
   Claude Code's format. It covers events the recording lacks (SessionStart, idle_prompt) and also
   serves `qoder_cn`, which is not verified (`TODO(M0)`).
+- `antigravity/transcript-synthetic.jsonl` is **hand-written** in the shape of a conversation's
+  `transcript.jsonl` (`~/.gemini/<app_data_dir>/brain/<id>/.system_generated/logs/`) as App 2.36.0,
+  the VS Code extension 1.13.0 and agy 1.5.21 wrote it (2026-12-01): field names and value types
+  copied, numbers made up, no real text. The format is not documented (`TODO(M0)`).
