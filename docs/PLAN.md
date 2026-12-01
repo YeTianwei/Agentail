@@ -587,7 +587,7 @@ agy --version
 
 **Antigravity 套餐名**(2026-12-01 你决定:和 Claude、Codex 一致):`agy` 的只读命令都不给套餐名,只有 agy CLI 的 statusLine 输入有 `plan_tier`。安装器像 Claude 那样包装 `~/.gemini/antigravity-cli/settings.json` 的 `statusLine`(只在用 agy 的机器上;你自己的状态栏照常显示,没有时我们加的那个不输出任何内容、内置状态栏保留);hook 只转发 `plan_tier`(新参数 `--keep`,hook 脚本版本 4),邮箱不离开机器,`--record` 里也只有 plan。daemon 记住每台主机最新的套餐名,放到那台的 agy 读数上,重启后还在。只有在终端里用过 `agy` 后才有(App、VS Code 扩展不跑 statusLine)。设计见 `usage-antigravity.md` §5。
 
-👤 检查(前台 daemon 照常开着):
+👤 检查(daemon 的新代码要重启才生效:做完下面的命令后,在前台 daemon 的终端 Ctrl+C,再运行 `.venv/bin/agentail daemon --record recordings/`):
 
 ```bash
 .venv/bin/agentail install-local --dry-run   # 应多出 ~/.gemini/antigravity-cli/settings.json 的 statusLine 改动(带 --keep plan_tier)
@@ -596,7 +596,7 @@ agy --version
 .venv/bin/agentail doctor | grep -i "antigravity plan"   # ✓ agy's statusLine forwards the plan only
 ```
 
-然后在终端里运行一次 `agy`(本机,或 gpu8 上),状态栏应和以前一样;下一次额度读数(打开面板或一轮结束后)卡片标题变成 "Antigravity · Pro"(或你的套餐)。前台 daemon 不用重启。请告诉我状态栏下面有没有多出空行,以及你的套餐在标题里怎么写。
+然后在终端里运行一次 `agy`(本机,或 gpu8 上),状态栏应和以前一样;下一次额度读数(打开面板或一轮结束后)卡片标题变成 "Antigravity · Pro"(或你的套餐)。请告诉我状态栏下面有没有多出空行,以及你的套餐在标题里怎么写。
 
 **Antigravity Token 统计**(2026-12-01):扫描器读每个对话的 `~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/brain/<id>/.system_generated/logs/transcript.jsonl`(模型步骤行的 input / cache read / output 和模型名;按"对话 + step"去重;没有项目名),本机和 `agents` 含 `antigravity` 的服务器都读,第一次扫描回填历史。行格式没有文档 `TODO(M0)`,规则见 `token-stats-design.md` §3.2。
 
