@@ -578,7 +578,7 @@ gnome-extensions info agentail@yetianwei.github.io | grep Path   # 应为 ~/.loc
 agy --version
 ```
 
-1. **本机**:面板 → 齿轮 → Usage limits 里应有 "Antigravity's limits from agy";打开 "This computer"。几秒内开关下显示 "Last checked …",Usage 区出现 Antigravity 卡片,4 行(5h / Week × Gemini / Claude and GPT),百分比与 `agy` 里 `/usage` 一致。`.venv/bin/agentail doctor` 的 `antigravity usage` 一行应为 ✓。
+1. **本机**:面板 → 齿轮 → Usage limits 里应有 "Antigravity's limits from agy";打开 "This computer"。装了 .deb 的机器上面板的开关总是调用包里的 `/usr/bin/agentail`(旧版本不认识 `--agent antigravity`,开关会弹回),所以发版前改用 `.venv/bin/agentail usage-api on --agent antigravity`(服务器再加 `--servers`)打开。几秒内开关下显示 "Last checked …",Usage 区出现 Antigravity 卡片,4 行(5h / Week × Gemini / Claude and GPT),百分比与 `agy` 里 `/usage` 一致。`.venv/bin/agentail doctor` 的 `antigravity usage` 一行应为 ✓。
 2. **用一次再看**:在 App、VS Code 扩展或 `agy` 里问一个问题,答完约 15 秒后卡片的 "updated" 时间刷新。
 3. **服务器**(装了 `agy` 或 VS Code 扩展、已 `add-host` 的那台):先在服务器上运行 `agy --version` 和 `ls ~/.local/bin/agy ~/.gemini/bin/agy`,告诉我哪个存在;再在设置里打开 "Servers",在服务器上的 Antigravity 里问一个问题,约 15 秒后应出现一张 "via <服务器>" 的 Antigravity 卡片(和本机同一账号时数字相同,会分成两张卡片)。
 4. **关掉**两个开关:对应的卡片应立即消失。
