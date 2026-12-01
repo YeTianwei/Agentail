@@ -558,6 +558,8 @@ systemctl --user stop agentail                  # 先停掉包里的 daemon
 
 验证完要恢复:Ctrl+C 停掉前台 daemon,`systemctl --user start agentail`;要去掉 hook 用 `.venv/bin/agentail uninstall-local`。开发版扩展的链接按「0.0.7 发布」第 2 步去掉。
 
+**面板调整**(2026-12-01 你决定):所有用量卡片共用一个标签列宽,进度条、百分比和重置时间上下对齐;设置页 Usage limits 去掉所有说明小字(各组开头一句、开关下的说明、"Last checked …"),两组小标题改为图标加 "Claude" / "Antigravity",开关下只在出问题时(登录过期、没装 agy、查询失败)和没有服务器时("Add a server first.")显示一行。这取代 `usage-api-design.md` §4 里 2026-10-15 的设置页文字。
+
 **Antigravity 额度**(2026-12-01 你决定:照 Claude 的做法,默认关闭、在设置里打开、只运行 `agy`)。设计见 `docs/usage-antigravity.md`。
 
 ☁️ 已完成(本机 `agy -p /usage` 的真实输出已用作测试数据;开关、面板和服务器部分未经真机验证):

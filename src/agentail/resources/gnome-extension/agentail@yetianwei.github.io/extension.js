@@ -648,10 +648,7 @@ class AgentailIndicator extends PanelMenu.Button {
         if (settings.showClaude) {
             card.add_child(new St.Widget({style_class: 'agentail-settings-divider', x_expand: true}));
             const claude = vbox('agentail-settings-sub', {x_expand: true});
-            claude.add_child(label(_("Ask Anthropic for Claude's limits"), 'agentail-settings-subtitle'));
-            const intro = label(settings.intro, 'agentail-add-note agentail-settings-intro');
-            intro.clutter_text.line_wrap = true;
-            claude.add_child(intro);
+            claude.add_child(this._settingsAgent('claude'));
             for (const r of settings.rows)
                 claude.add_child(this._switchRow(r));
             card.add_child(claude);
@@ -660,10 +657,7 @@ class AgentailIndicator extends PanelMenu.Button {
         if (agy.show) {
             card.add_child(new St.Widget({style_class: 'agentail-settings-divider', x_expand: true}));
             const group = vbox('agentail-settings-sub', {x_expand: true});
-            group.add_child(label(_("Antigravity's limits from agy"), 'agentail-settings-subtitle'));
-            const intro = label(agy.intro, 'agentail-add-note agentail-settings-intro');
-            intro.clutter_text.line_wrap = true;
-            group.add_child(intro);
+            group.add_child(this._settingsAgent('antigravity'));
             for (const r of agy.rows)
                 group.add_child(this._switchRow(r));
             card.add_child(group);
@@ -750,6 +744,18 @@ class AgentailIndicator extends PanelMenu.Button {
         this._topSig = '';  // the capsule's text is in the old language
         this._renderTopBar();
         this._renderPanel();
+    }
+
+    // A group's title in the Usage limits settings: the agent's icon and name, as on its card.
+    _settingsAgent(agent) {
+        const row = hbox('agentail-settings-agent', {x_expand: true});
+        row.add_child(new St.Icon({
+            gicon: this._gicon(`agent-${agent}.png`),
+            icon_size: 14,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        row.add_child(label(M.AGENT_NAME[agent] ?? agent, 'agentail-settings-subtitle'));
+        return row;
     }
 
     // One switch: a title and what it does, the switch on the right; the whole row toggles.

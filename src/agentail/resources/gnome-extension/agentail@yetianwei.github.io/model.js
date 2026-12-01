@@ -752,6 +752,11 @@ export function usageCards(state, now) {
             });
         }
     }
+    // One label column for every card, so bars, percentages and reset times line up from card
+    // to card (Claude's "Week · Fable" is wider than "5h" / "Week").
+    const width = Math.max(0, ...cards.map(c => c.labelWidth));
+    for (const c of cards)
+        c.labelWidth = width;
     return cards;
 }
 
@@ -1211,25 +1216,17 @@ export function usageSettings(state, pending = {}, now = 0) {
     const usage = row('usage', _('Show usage limits'), [], true);
     const api = state.usageApi.get('claude');
     const local = row('local', _('This computer'), [], true);
-    if (local.on && api) {
-        const ago = api.state === 'ok' ? ageText(api.okTs, now) : '';
-        if (ago)
-            local.status = _('Last checked {age} ago', {age: ago});
-        else if (Object.hasOwn(LOCAL_STATUS, api.state))
-            local.status = _(LOCAL_STATUS[api.state]);
-    }
-    const servers = row('servers', _('Servers'),
-        [hasServers
-            ? _('For servers signed in to another Claude account.')
-            : _('Add a server first.')],
+    // Only what needs the user (owner, 2026-12-01: the explanations under each switch were
+    // redundant and made the page long); "Last checked …" is gone with them.
+    if (local.on && api && Object.hasOwn(LOCAL_STATUS, api.state))
+        local.status = _(LOCAL_STATUS[api.state]);
+    const servers = row('servers', _('Servers'), hasServers ? [] : [_('Add a server first.')],
         hasServers || actual.servers === true);
     return {
         available: actual.usage !== null,
         usage,
         // Claude's switches only matter while usage is shown at all.
         showClaude: usage.on && actual.local !== null,
-        // Under the group's title: what asking means, for both switches.
-        intro: _('After every Claude turn and when you open this panel.'),
         rows: [local, servers],
     };
 }
@@ -1251,21 +1248,14 @@ export function antigravitySettings(state, pending = {}, now = 0) {
     const hasServers = [...state.hosts.keys()].some(alias => alias !== 'local');
     const row = (...args) => switchRow(actual, pending, ...args);
     const local = row('agy_local', _('This computer'), [], true);
-    if (local.on && agy) {
-        const ago = agy.state === 'ok' ? ageText(agy.okTs, now) : '';
-        if (ago)
-            local.status = _('Last checked {age} ago', {age: ago});
-        else if (Object.hasOwn(AGY_STATUS, agy.state))
-            local.status = _(AGY_STATUS[agy.state]);
-    }
-    const servers = row('agy_servers', _('Servers'),
-        [hasServers ? _('Runs agy on each server, over ssh.') : _('Add a server first.')],
+    if (local.on && agy && Object.hasOwn(AGY_STATUS, agy.state))
+        local.status = _(AGY_STATUS[agy.state]);
+    const servers = row('agy_servers', _('Servers'), hasServers ? [] : [_('Add a server first.')],
         hasServers || actual.agy_servers === true);
     const usageOn = state.settings.usage !== false;
     return {
         show: usageOn && actual.agy_local !== null &&
             (agy.used || actual.agy_local === true || actual.agy_servers === true),
-        intro: _('Runs agy /usage after every Antigravity turn and when you open this panel.'),
         rows: [local, servers],
     };
 }

@@ -170,7 +170,8 @@
 .agentail-settings-divider { height: 1px; margin: 4px 0; background-color: rgba(255, 255, 255, 0.08); }
 .agentail-settings-sub { spacing: 4px; }
 .agentail-settings-subtitle { font-size: 12.5px; font-weight: bold; color: #c0bfc4; padding: 2px 4px 0 4px; }
-.agentail-settings-intro { padding: 0 4px 2px 4px; }
+.agentail-settings-agent { spacing: 6px; padding: 2px 4px 0 4px; }
+.agentail-settings-agent .agentail-settings-subtitle { padding: 0; }
 .agentail-switch-button { padding: 6px 4px; border-radius: 10px; }
 .agentail-lang-row { spacing: 6px; }
 .agentail-btn-lang { padding: 6px 8px; font-size: 12.5px; text-align: center; color: #c0bfc4; }

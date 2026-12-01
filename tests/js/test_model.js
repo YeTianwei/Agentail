@@ -269,6 +269,13 @@ test('usage: plan names and per-model windows', () => {
     eq(M.usageCards(junk, NOW)[0].rows.map(r => r.label), ['5h · a b', 'Week']);
 });
 
+test('usage: every card has the same label column', () => {
+    const st = withUsage([usage('local', 'claude', [win(1, 300), {...win(3, 10080), label: 'Fable'}]),
+        usage('local', 'codex', [win(1, 300), win(1, 10080)])]);
+    const cards = M.usageCards(st, NOW);
+    eq(cards.map(c => c.labelWidth), cards.map(() => M.usageLabelWidth(['Week · Fable'])));
+});
+
 test('usage: several named groups get a heading each (Antigravity)', () => {
     const g = (pct, minutes, name) => ({...win(pct, minutes, NOW + 3600), label: name});
     const idle = (minutes, name) => ({...win(0, minutes), label: name});  // agy: no reset time
@@ -415,7 +422,8 @@ test('settings: the Antigravity switches (agy /usage)', () => {
     st.apply(status('no_quota'));
     eq(view(st)[0][3], 'agy shows no quota for this account');
     st.apply(status('ok', {ok_ts: NOW - 42, servers: true}));
-    eq(view(st), [['agy_local', true, true, 'Last checked 42s ago'], ['agy_servers', true, true, '']]);
+    eq(view(st), [['agy_local', true, true, ''], ['agy_servers', true, true, '']]);  // only problems are shown
+    eq(M.antigravitySettings(st).rows.map(r => r.notes), [[], []]);
     // usage off hides it; a pending choice shows as saving
     eq(M.antigravitySettings(st, {agy_servers: false}).rows[1].on, false);
     st.apply({type: 'settings', settings: {usage: false}});
@@ -444,11 +452,11 @@ test('settings: the two switches of the Claude usage query', () => {
         ['servers', false, true, false, '']]);
     st.apply(status('ok', true));
     eq(view(st), [['local', true, true, false, ''], ['servers', true, true, false, '']]);
-    // once a query succeeded, the switch says when
+    // a query that works needs no words: no "last checked", no notes under the switches
     st.apply({type: 'usage_api_status', agent: 'claude', status: {state: 'ok', servers: true, ok_ts: NOW - 42}});
-    eq(M.usageSettings(st, {}, NOW).rows[0].status, 'Last checked 42s ago');
+    eq(M.usageSettings(st, {}, NOW).rows[0].status, '');
+    eq(M.usageSettings(st).rows.map(r => r.notes), [[], []]);
     eq(M.usageSettings(st).usage.notes, []);
-    eq(M.usageSettings(st).intro, 'After every Claude turn and when you open this panel.');
     // a choice the daemon has not reported yet shows as saving, until it does
     let pending = {servers: false};
     eq(M.usageSettings(st, pending).rows[1].on, false);
