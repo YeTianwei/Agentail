@@ -4,7 +4,7 @@
 
 **The AI coding agent status island for Linux**
 
-Built for Linux and SSH servers
+Built for your coding agents on Linux and SSH servers
 
 English · [简体中文](README.zh-CN.md)
 
