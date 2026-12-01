@@ -42,8 +42,8 @@ agent's own terminal, as always.
   set themselves up.
 - 🛡️ **Never in the agent's way.** The hook sends one message and exits. If your desktop is not
   listening, it returns at once, prints nothing, and never blocks or fails a tool call.
-- 📊 **Usage limits at a glance.** Claude Code's 5-hour and weekly limits and Codex's, with when
-  each one resets. Your Claude login is used only if you say yes.
+- 📊 **Usage limits at a glance.** Claude Code's 5-hour and weekly limits, Codex's and
+  Antigravity's, with when each one resets. Your Claude login is used only if you say yes.
 - ✅ **Answer permission prompts from the panel.** Yes or No on the card, with the whole command
   in front of you. Off until you turn it on; whenever the panel cannot answer, the agent asks in
   its terminal as before.
@@ -51,7 +51,8 @@ agent's own terminal, as always.
   their lifetime, by agent, model, host or project, here and on your servers, with a chart.
 - 🔒 **Local and private.** Your machines talk to your desktop over SSH and Unix sockets. No
   account, no cloud, no telemetry. Agentail contacts no online service on its own. The one
-  exception is the Claude usage query, and only if you turn it on (Codex asks for its own limits).
+  exception is the Claude usage query, and only if you turn it on (Codex asks for its own limits,
+  and so does Antigravity's `agy` when you turn its switch on).
 - 🌗 **Light and dark.** One click, top right of the panel.
 - 🌐 **English and Chinese.** The panel and its notifications follow your desktop's language. You
   can pick another one in the panel's settings.
@@ -119,7 +120,12 @@ spending quota. It never reads Antigravity's login. It needs `agy`: the Antigrav
 (`~/.local/bin/agy`), or the copy the VS Code extension keeps in `~/.gemini/bin`. Turn it on in
 the panel's settings or with `agentail usage-api on --agent antigravity`; the Servers switch
 (`--servers`) runs `agy` on each server over ssh. Each model group (Gemini; Claude and GPT) has a
-5-hour and a weekly row.
+5-hour and a weekly row; a group you have not used yet is one line.
+
+Your plan ("Antigravity · Pro") comes from `agy`'s status line, which Agentail wraps in
+`~/.gemini/antigravity-cli/settings.json` as it does Claude's: it shows once you have used `agy`
+in a terminal (the App and the VS Code extension have no status line). Only the plan's name
+leaves the hook, not the e-mail address or anything else the status line is given.
 
 Agentail also wraps your status line command so that terminal sessions on your servers report
 too. The command still gets the same input and prints the same output, and uninstalling puts it
@@ -206,7 +212,8 @@ server.
 | Claude Code | ✅ | working, your turn, needs permission (with the command), ended; usage limits on Pro / Max |
 | Codex CLI (0.155+) | ✅ | the same, and usage limits; trust the hooks once with `/hooks` |
 | Qoder CLI and Qoder IDE (international and China editions) | ✅ from 0.0.3 (tested: CLI 1.1.68, IDE 1.1.66) | working, your turn, needs permission (with the command), ended; no usage limits |
-| Qwen Code, Gemini CLI, Cursor, OpenCode, … | 🗓️ planned | |
+| Antigravity: the App, the VS Code extension and the `agy` CLI | ✅ from 0.0.8 (tested: App 2.36.0, VS Code extension 1.13.0, agy 1.5.21) | working (the tool shows once it has run), your turn; usage limits and plan through `agy`. Antigravity sends no event when it asks for permission, so such a session shows as working |
+| Qwen Code, Cursor, OpenCode, … | 🗓️ planned | |
 
 | Where | Status |
 |---|---|
@@ -421,7 +428,9 @@ session, usage and token files in `~/.local/state/agentail/` and your settings i
 
 What each release brought is in the [changelog](CHANGELOG.md). Next:
 
-- **Later**: Qwen Code and Gemini CLI, then Cursor and plugin-based agents such as OpenCode.
+- **Later**: Qwen Code, then Cursor and plugin-based agents such as OpenCode.
+- Gemini CLI is not planned: since June 2026 Google's free and AI Pro / Ultra accounts use
+  Antigravity's `agy` instead, which Agentail supports.
 
 ## 📄 License
 

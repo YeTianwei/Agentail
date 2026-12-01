@@ -37,13 +37,14 @@
 - 📦 **装好就不用管。** `apt install`，重新登录，完事。hook、daemon 和面板都会自动配置好。
 - 🛡️ **不拖累 agent。** hook 发出一条消息就退出。桌面端没在监听时，它立刻返回，什么都不输出，
   不会卡住工具调用，也不会让它失败。
-- 📊 **额度一目了然。** Claude Code 的 5 小时和每周额度、Codex 的额度，以及各自的重置时间。
+- 📊 **额度一目了然。** Claude Code 的 5 小时和每周额度、Codex 和 Antigravity 的额度，以及各自的重置时间。
   只有你同意后才会用到你的 Claude 登录。
 - ✅ **在面板里处理授权请求。** 卡片上列出完整命令，点「是」或「否」即可。默认关闭；面板处理不了的时候，
   agent 照旧在终端里询问。
 - 🧮 **Token 统计。** 你的 agent 今天、最近 7 天或 30 天以及累计用了多少 token，可按 agent、模型、主机或项目查看，本机和服务器都算，还有柱状图。
 - 🔒 **本地运行，保护隐私。** 各台机器通过 SSH 和 Unix socket 与桌面通信。不用注册账号，没有云服务，也没有遥测。
-  Agentail 不会主动连接任何在线服务，唯一的例外是你手动开启的 Claude 用量查询（Codex 的额度由 Codex 自己去查）。
+  Agentail 不会主动连接任何在线服务，唯一的例外是你手动开启的 Claude 用量查询（Codex 的额度由 Codex 自己去查；
+  打开 Antigravity 的开关后，额度由 Antigravity 自己的 `agy` 去查）。
 - 🌗 **浅色和深色。** 面板右上角一键切换。
 - 🌐 **中文和英文。** 面板和通知默认跟随系统语言，也可以在面板设置里指定。
 - 🆓 **开源。** MIT 协议，代码全部自己编写。
@@ -98,7 +99,11 @@ Claude Code。Anthropic 怎么对待第三方工具发来的这类请求，由 A
 `agy -p /usage --output-format json`，它显示额度，不会开启对话，也不消耗额度。Agentail 不读取 Antigravity 的登录。
 需要有 `agy`：Antigravity 命令行（`~/.local/bin/agy`），或 VS Code 插件自带的 `~/.gemini/bin/agy`。
 在面板设置里打开，或运行 `agentail usage-api on --agent antigravity`；「服务器」开关（`--servers`）通过 ssh
-在每台服务器上运行 `agy`。每个模型组（Gemini；Claude 和 GPT）各有 5 小时和每周两行。
+在每台服务器上运行 `agy`。每个模型组（Gemini；Claude 和 GPT）各有 5 小时和每周两行；还没用过的组只占一行。
+
+套餐名（「Antigravity · Pro」）来自 `agy` 的状态栏：Agentail 像对 Claude 那样，在 `~/.gemini/antigravity-cli/settings.json`
+里包装状态栏命令。在终端里用过一次 `agy` 之后才会显示（App 和 VS Code 扩展没有状态栏）。hook 只发出套餐名，
+不会发出邮箱或状态栏收到的其他内容。
 
 为了让服务器上的终端会话也能上报用量，Agentail 会包装你的状态栏命令。命令的输入和输出都和原来一样，
 卸载时会恢复原样。Agentail 不会读取 `~/.codex/auth.json`。
@@ -167,7 +172,8 @@ Codex 会要求你重新信任改过的那条 hook（`/hooks`），本机和每�
 | Claude Code | ✅ | 运行中、轮到你、需要授权（带命令）、已结束；Pro / Max 的用量 |
 | Codex CLI（0.155 及以上） | ✅ | 同上，也有用量；需要先用 `/hooks` 信任一次 hook |
 | Qoder CLI 和 Qoder IDE（国际版和国内版） | ✅ 0.0.3 起支持（测试版本：CLI 1.1.68、IDE 1.1.66） | 运行中、轮到你、需要授权（带命令）、已结束；没有用量 |
-| Qwen Code、Gemini CLI、Cursor、OpenCode 等 | 🗓️ 计划中 | |
+| Antigravity：App、VS Code 扩展和 `agy` CLI | ✅ 0.0.8 起支持（测试版本：App 2.36.0、VS Code 扩展 1.13.0、agy 1.5.21） | 运行中（工具运行完才显示）、轮到你；通过 `agy` 显示用量和套餐。Antigravity 请求授权时不发事件，所以这时会话显示为运行中 |
+| Qwen Code、Cursor、OpenCode 等 | 🗓️ 计划中 | |
 
 | 运行环境 | 状态 |
 |---|---|
@@ -366,7 +372,8 @@ sudo apt remove agentail
 
 已发布版本的改动见[更新日志](CHANGELOG.md)（英文）。接下来的计划：
 
-- **之后**：Qwen Code 和 Gemini CLI，然后是 Cursor 和 OpenCode 这类插件形式的 agent。
+- **之后**：Qwen Code，然后是 Cursor 和 OpenCode 这类插件形式的 agent。
+- 不打算支持 Gemini CLI：2026 年 6 月起，Google 的免费和 AI Pro / Ultra 账号改用 Antigravity 的 `agy`，Agentail 已经支持。
 
 ## 📄 许可证
 
