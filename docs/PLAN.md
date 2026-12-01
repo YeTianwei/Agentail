@@ -527,7 +527,7 @@ git push origin main && git tag v0.0.7 && git push origin v0.0.7
 
 **范围**(2026-12-01 你决定):只显示状态;你用的是 App、VS Code 扩展和 `agy` CLI。调研见 `agent-hooks-notes.md` §6。
 
-**Gemini CLI 不再支持**(2026-12-01 你决定):2026-06-18 起免费 / Google AI Pro / Ultra 账号从 Gemini CLI 转到了 Antigravity CLI `agy`,Gemini CLI 只剩 Code Assist Standard / Enterprise、API key 和 Vertex 用户,你和你的用户都不在其中。恢复出来的实现留在分支 `gemini-cli`(`a62d747`)作存档,不合并。上面「0.0.6 之后:Qwen Code、Gemini CLI」一节中 Gemini 的部分就此作废。
+**Gemini CLI 不再支持**(2026-12-01 你决定):2026-06-18 起免费 / Google AI Pro / Ultra 账号从 Gemini CLI 转到了 Antigravity CLI `agy`,Gemini CLI 只剩 Code Assist Standard / Enterprise、API key 和 Vertex 用户,你和你的用户都不在其中。恢复出来的实现(提交 `a62d747`)没有合并,分支 `gemini-cli` 已按你的要求删除;以后需要时仍可从 `d24b53c` 恢复。上面「0.0.6 之后:Qwen Code、Gemini CLI」一节中 Gemini 的部分就此作废。
 
 ☁️ 已完成(未经真机验证):
 - 通用部分(单独一个提交):注册表新增 `markers`,`~/.gemini` 这类多个 agent 共用的目录里,要有其中一个路径才算"用过";本机安装、首次启动、doctor、远程探测都按它判断。
