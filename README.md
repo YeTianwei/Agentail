@@ -4,8 +4,8 @@
 
 **The AI coding agent status island for Linux.**
 
-Claude Code and Codex — on your desktop and on every SSH server — in the GNOME top bar,
-with your subscription limits one click away.
+Claude Code, Codex, Antigravity and Qoder — on your desktop and on every SSH server — in the
+GNOME top bar, with usage limits and token counts one click away.
 
 English · [简体中文](README.zh-CN.md)
 

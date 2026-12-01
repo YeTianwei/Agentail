@@ -4,8 +4,8 @@
 
 **Linux 上的 AI 编程 agent 状态灵动岛。**
 
-本机和每台 SSH 服务器上的 Claude Code、Codex，都汇总在 GNOME 顶栏里，
-订阅额度点一下就能看到。
+本机和每台 SSH 服务器上的 Claude Code、Codex、Antigravity 和 Qoder，都汇总在 GNOME 顶栏里，
+额度和 Token 消耗点一下就能看到。
 
 [English](README.md) · 简体中文
 
