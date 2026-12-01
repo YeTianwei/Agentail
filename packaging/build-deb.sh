@@ -57,7 +57,12 @@ ln -s "../../../lib/python3/dist-packages/agentail/resources/gnome-extension/$uu
     "$pkg/usr/share/gnome-shell/extensions/$uuid"
 install -m 644 "$root/packaging/agentail.service" "$pkg/usr/lib/systemd/user/agentail.service"
 
-install -m 644 "$root/README.md" "$pkg/usr/share/doc/agentail/README.md"
+install -m 644 "$root/README.md" "$root/README.zh-CN.md" "$pkg/usr/share/doc/agentail/"
+# The READMEs link to the guides (docs/guide/) and the guides to docs/files.md: same layout here,
+# so the links work offline too.
+install -d "$pkg/usr/share/doc/agentail/docs/guide"
+install -m 644 "$root"/docs/guide/*.md "$pkg/usr/share/doc/agentail/docs/guide/"
+install -m 644 "$root/docs/files.md" "$pkg/usr/share/doc/agentail/docs/files.md"
 gzip -9n -c "$root/CHANGELOG.md" > "$pkg/usr/share/doc/agentail/changelog.gz"
 chmod 644 "$pkg/usr/share/doc/agentail/changelog.gz"
 install -m 644 "$root/packaging/copyright" "$pkg/usr/share/doc/agentail/copyright"

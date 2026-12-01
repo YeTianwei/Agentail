@@ -1,7 +1,7 @@
 # What Agentail keeps on disk
 
 Everything stays on your machines (the only outside request is the usage query to Anthropic,
-see [Usage limits](../README.md#-usage-limits)). Files that can hold your prompts, commands or secrets are readable only
+see [Usage limits](guide/usage-limits.md)). Files that can hold your prompts, commands or secrets are readable only
 by you.
 
 | Where | What | Permissions |
