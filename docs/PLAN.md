@@ -584,6 +584,10 @@ agy --version
 4. **关掉**两个开关:对应的卡片应立即消失。
 5. 如果某处没有结果,把 `.venv/bin/agentail doctor` 的 `antigravity usage` 行和前台 daemon 终端里含 antigravity 的日志行发给我(日志里没有 agy 的输出内容)。
 
+
+**Antigravity Token 统计**(2026-12-01):扫描器读每个对话的 `~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/brain/<id>/.system_generated/logs/transcript.jsonl`(模型步骤行的 input / cache read / output 和模型名;按"对话 + step"去重;没有项目名),本机和 `agents` 含 `antigravity` 的服务器都读,第一次扫描回填历史。行格式没有文档 `TODO(M0)`,规则见 `token-stats-design.md` §3.2。
+
+👤 检查:重启前台 daemon(扫描器在 daemon 启动时加载一次),面板 → 柱状图按钮 → Tokens 页 → Agent 里出现 Antigravity(紫色),Model 里出现 `gemini-4-…`;数字和 Antigravity 自己的统计大致对得上(没有官方累计时,看 `agentail tokens --agent antigravity --by model`)。服务器(gpu7 等)上的对话在那边一轮结束后或打开面板时出现。
 ---
 
 ## 4. v1 之后(不在当前范围)

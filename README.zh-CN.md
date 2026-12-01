@@ -108,7 +108,7 @@ Claude Code。Anthropic 怎么对待第三方工具发来的这类请求，由 A
 
 ## 🧮 Token 统计
 
-面板右上角、设置按钮旁边的柱状图按钮打开 **Token 消耗**页：Claude Code 和 Codex 用了多少 token，可以看今日、
+面板右上角、设置按钮旁边的柱状图按钮打开 **Token 消耗**页：Claude Code、Codex 和 Antigravity 用了多少 token，可以看今日、
 最近 7 天、最近 30 天或累计。最上面是合计和互不重叠的四类（输入、缓存写、缓存读、输出，思考算在输出里），
 下面一行是日均、和之前同样长的一段相比的变化、请求次数。柱状图里今日按小时、7 天和 30 天按天，点一根柱子
 只看那个小时或那一天。再往下可以按 agent、模型、主机或项目查看各占多少。合计包括 agent 读写的全部 token，
@@ -117,7 +117,7 @@ Claude Code。Anthropic 怎么对待第三方工具发来的这类请求，由 A
 
 `agentail tokens` 在终端里按天、周、对话、模型或服务器显示同样的数字。
 
-数字来自 agent 自己的会话文件（`~/.claude/projects`、`~/.codex/sessions`），也就是 `claude --resume`
+数字来自 agent 自己的会话文件（`~/.claude/projects`、`~/.codex/sessions`、Antigravity 的 `~/.gemini/antigravity*/brain`），也就是 `claude --resume`
 用的那些文件。daemon 只读上次之后新增的部分：一轮对话结束几秒后、你打开面板时，以及每分钟一次。
 服务器上的会话在那边一轮结束后和你打开面板时读取（最多每分钟一次），通过 ssh 运行一小段 Python 脚本。
 服务器上什么都不装，传回来的只有数字、id、模型名和项目文件夹名，不会有你的 prompt 或代码。

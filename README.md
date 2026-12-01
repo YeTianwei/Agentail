@@ -131,7 +131,7 @@ desktop, one card covers both.
 ## 🧮 Token counts
 
 The bar chart button at the top right of the panel, next to the settings, opens the **Tokens**
-page: how many tokens Claude Code and Codex used today, in the last 7 or 30 days, or over their
+page: how many tokens Claude Code, Codex and Antigravity used today, in the last 7 or 30 days, or over their
 lifetime. On top is the total with four kinds that do not overlap (input, cache write, cache
 read, output; thinking is part of the output), then a day's average, how it compares with the
 same stretch of time before, and how many responses there were. A chart shows today hour by hour
@@ -143,7 +143,8 @@ prices: the numbers are tokens, not a bill.
 
 `agentail tokens` shows the same numbers by day, week, conversation, model or server.
 
-The numbers come from the agents' own session files (`~/.claude/projects`, `~/.codex/sessions`),
+The numbers come from the agents' own session files (`~/.claude/projects`, `~/.codex/sessions`,
+Antigravity's `~/.gemini/antigravity*/brain`),
 the same ones `claude --resume` uses. The daemon reads only what was added since its last look:
 a few seconds after a turn ends, when you open the panel, and once a minute. A server is read
 after a turn ends there and when you open the panel (at most once a minute), over ssh with a

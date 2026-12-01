@@ -76,7 +76,16 @@ TokenRecord = {
 - `model` 取同一文件中最近一行 `turn_context.model`,`project` 取 `session_meta.cwd` 的末级名。
 - `.jsonl.zst`:如果系统有 `zstd`,就用 `zstd -dc` 解压后读(作为子进程,argv 固定为 `["zstd", "-dc", "--", path]`);没有就跳过,并把跳过的文件数报告给 daemon。这些旧文件只在回填时才会遇到,因为 Codex 压缩之前,我们已经读过它的 `.jsonl` 原文件。
 
-两边都一样:解析失败的行跳过,不认识的字段忽略,单个文件出错不影响其他文件。
+**Antigravity**(2026-12-01 加入):`~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/brain/<对话 id>/.system_generated/logs/transcript.jsonl`(App 和 IDE 扩展用 `antigravity`,`agy` 用 `antigravity-cli`,独立 IDE 按文档是 `antigravity-ide`;没有改目录的环境变量)。路径就是官方 hooks 文档里的 `transcriptPath`,**行格式没有文档** `TODO(M0)`,以下是 App 2.36.0、VS Code 扩展 1.13.0、agy 1.5.21 写出的样子 [实测]。
+
+- 只看带数字 `input_tokens` 的行(模型步骤,如 `type: "PLANNER_RESPONSE"`);有 `status` 而不是 `"DONE"` 的跳过。先按子串 `"input_tokens"` 过滤再解析。
+- `response_id = "<对话 id>#<step_index>"`,`session_id` = 对话 id(目录名)。重复或重写的行因此不会重复计数,和别的 agent 一样每个字段取最大值。
+- 计数:`input = input_tokens`(实测不含缓存部分:一个对话里它保持在几千,`cache_read_tokens` 从 1.3 万涨到 9.5 万),`cache_read = cache_read_tokens`,`output = output_tokens`;没有缓存写入和思考 token 的计数,记 0。
+- `model` 原样保留(如 `gemini-4-hydrogen-high`);`ts` 取 `created_at`(UTC)。行里没有工作目录,所以 `project` 为空。
+- 同目录的 `transcript_full.jsonl` 目前与 `transcript.jsonl` 内容相同(多了 `media`),不读 `TODO(M0)`:长对话里 `transcript.jsonl` 会不会被截短。`conversations/<id>.db`(SQLite)也不读。
+- 服务器上同样读,条件是 `hosts.toml` 里这台的 `agents` 包含 `antigravity`;第一次扫描从头读,等于回填历史。
+
+所有 agent 都一样:解析失败的行跳过,不认识的字段忽略,单个文件出错不影响其他文件。
 
 ### 3.3 存储:`$XDG_STATE_HOME/agentail/tokens.sqlite`
 

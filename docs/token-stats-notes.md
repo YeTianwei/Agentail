@@ -13,7 +13,8 @@
 | Claude Code | 会话 transcript `~/.claude/projects/<项目>/<session>.jsonl`,`type == "assistant"` 行的 `message.usage` | 每次 API 响应 | [实测] |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl[.zst]` 的 `token_usage_record` 行 | 每次响应,带 `response_id` | [实测] |
 | Qoder | `~/.qoder/logs/sessions/**/segments/*.jsonl` 有 `usage` 字段,但抽样全是 0 | — | [实测],不可用 |
-| Qwen Code / Gemini CLI | 未调研 | — | — |
+| Antigravity(App、IDE 扩展、`agy`) | 每个对话的 `~/.gemini/<app_data_dir>/brain/<对话 id>/.system_generated/logs/transcript.jsonl`,模型步骤行的 `input_tokens` / `output_tokens` / `cache_read_tokens` / `model` | 每个模型步骤(`step_index`) | [实测] 2026-12-01(App 2.36.0、VS Code 扩展 1.13.0、agy 1.5.21);路径见官方 hooks 文档的 `transcriptPath`,行格式没有文档 |
+| Qwen Code / Gemini CLI | 未调研(Gemini CLI 已不支持,见 PLAN) | — | — |
 
 hook 载荷里没有 token 计数;Claude 的 statusLine 有 `cost.total_cost_usd`(会话累计),但 `context_window.*` 是**当前上下文**而不是累计消耗 [文档](<https://code.claude.com/docs/en/statusline>),且 statusLine 在 VS Code / Desktop 里不运行。所以只能读会话文件。
 
