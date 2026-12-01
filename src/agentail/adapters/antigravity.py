@@ -66,6 +66,17 @@ def tool_detail(args: Any) -> str:
     return tool_preview(args)
 
 
+def _outside_config(cwd: str) -> str:
+    """The hook's own working directory, unless it is inside ``~/.gemini``: the App runs its
+    hooks in ``~/.gemini/config`` (recorded 2026-12-01, App 2.36.0), so a conversation without a
+    workspace would be titled "config". It is shown as the home directory instead, as an agy
+    session started there is."""
+    head, sep, _ = cwd.partition("/.gemini/")
+    if sep:
+        return head
+    return cwd[: -len("/.gemini")] if cwd.endswith("/.gemini") else cwd
+
+
 class AntigravityAdapter:
     name = "antigravity"
     capabilities = Capabilities(can_approve=False)
@@ -87,7 +98,7 @@ class AntigravityAdapter:
         cwd = (
             str_field(payload, "cwd")
             or (first_workspace if isinstance(first_workspace, str) else "")
-            or msg.cwd
+            or _outside_config(msg.cwd)
         )
         call = payload.get("toolCall")
         call = call if isinstance(call, dict) else {}

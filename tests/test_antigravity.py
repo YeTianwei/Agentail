@@ -270,3 +270,44 @@ def test_add_host(fake_ssh, short_tmp, monkeypatch):
     assert "--agent antigravity " in cmd and '"$HOME"/.agentail/agentail-hook.py' in cmd
     assert remove_host("gpu1", ssh=str(fake_ssh.path), out=lines.append) == 0, lines
     assert not hooks.exists()
+
+
+# Recorded on the owner's desktop (2026-12-01): the same prompt, which runs one command, in the
+# App 2.36.0 without a workspace, in agy 1.5.21 started in the home directory, and in the VS Code
+# extension 1.13.0 with a folder open. Ids, timestamps (rebased to 1000.0), the home path, the
+# folders and the prompt's path are replaced.
+RECORDED = Path(__file__).parent / "fixtures" / "antigravity" / "recorded-2026-12-01.jsonl"
+
+
+def test_recorded_sessions():
+    adapter = get_adapter("antigravity")
+    msgs = []
+    for line in RECORDED.read_text().splitlines():
+        rec = json.loads(line)
+        msgs.append(
+            HookMessage(
+                agent="antigravity",
+                event=rec["event"],
+                mode="fire",
+                ts=rec["ts"],
+                ppid=1,
+                cwd=rec["cwd"],
+                stdin=json.dumps(rec["payload"]),
+            )
+        )
+    events = [adapter.decode(m, host="local") for m in msgs]
+    session = ["SessionStart", "PreInvocation", "PostToolUse", "PreInvocation", "Stop"]
+    assert [e.raw_event for e in events] == session * 3
+    # The App runs its hooks in ~/.gemini/config: a conversation without a workspace is shown
+    # as the home directory, like agy started there; the extension's has its folder.
+    assert [events[i].cwd for i in (0, 5, 10)] == ["/home/u", "/home/u", "/w/webapp"]
+    assert events[2].tool == "run_command"
+    assert events[2].tool_detail.startswith("find /w/docs-site -type f")
+    assert events[1].prompt_preview == "查看一下 /w/docs-site下面有几个md文件"
+
+    st = Store()
+    statuses = [c.session.status if (c := st.apply(e)) else None for e in events]
+    assert statuses[1] is Status.RUNNING
+    assert statuses[4] is Status.WAITING_INPUT  # Stop: NO_TOOL_CALL, fullyIdle
+    assert len(st.sessions) == 3
+    assert all(s.status is Status.WAITING_INPUT for s in st.sessions.values())

@@ -23,3 +23,8 @@
   `transcript.jsonl` (`~/.gemini/<app_data_dir>/brain/<id>/.system_generated/logs/`) as App 2.36.0,
   the VS Code extension 1.13.0 and agy 1.5.21 wrote it (2026-12-01): field names and value types
   copied, numbers made up, no real text. The format is not documented (`TODO(M0)`).
+- `antigravity/recorded-2026-12-01.jsonl` is a real, sanitized recording (2026-12-01): one prompt
+  that runs a command, answered in the App 2.36.0 without a workspace, in agy 1.5.21 started in the
+  home directory and in the VS Code extension 1.13.0 with a folder open. Each record keeps the hook
+  process's `cwd` (the App runs hooks in `~/.gemini/config`). Ids, timestamps (rebased to 1000.0),
+  the home path, the folders and the path in the prompt are replaced.
