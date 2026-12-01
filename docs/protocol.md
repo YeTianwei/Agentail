@@ -106,7 +106,8 @@ On connect:
 
 ```json
 {"type": "snapshot", "sessions": [SESSION...], "hosts": [HOST...], "usage": [USAGE...],
- "usage_api": {"claude": USAGE_API}, "settings": SETTINGS, "tokens": TOKENS}
+ "usage_api": {"claude": USAGE_API, "antigravity": USAGE_API}, "settings": SETTINGS,
+ "tokens": TOKENS}
 ```
 
 Then any number of:
@@ -118,7 +119,7 @@ Then any number of:
 {"type": "host_remove", "alias": "gpu1"}
 {"type": "usage_update", "usage": USAGE}
 {"type": "usage_remove", "host": "gpu1", "agent": "claude"}
-{"type": "usage_api_status", "agent": "claude", "status": USAGE_API}
+{"type": "usage_api_status", "agent": "claude" | "antigravity", "status": USAGE_API}
 {"type": "settings", "settings": SETTINGS}
 {"type": "notify", "kind": "turn_done|attention", "key": {...}, "details": false}
 {"type": "approval", "approval": APPROVAL}          # since 0.0.6
@@ -150,8 +151,9 @@ USAGE   = {"host", "agent", "plan": "plus" | null, "updated_ts", "source": SOURC
 
 `source` (since 0.0.4) says where the reading came from: `api` (Anthropic's usage endpoint with
 this computer's Claude login), `server_api` (the same with the server's own login), `status_line`
-(Claude's status line in a terminal), `app_server` (`codex app-server`) or `session_files` (Codex's
-rollout files); null when unknown (a reading saved by an older daemon). When a usage switch is
+(Claude's status line in a terminal), `app_server` (`codex app-server`), `session_files` (Codex's
+rollout files), `agy` (Antigravity's `agy -p /usage` on this computer) or `server_agy` (the same
+on a server); null when unknown (a reading saved by an older daemon). When a usage switch is
 turned off, every reading that switch had fetched is replaced by the latest reading of another
 source for the same host and agent (`usage_update`, with that reading's own `updated_ts`), or
 removed (`usage_remove`) when there is none. Switching `usage` back on asks `codex app-server` at
@@ -199,6 +201,17 @@ up `config.toml` within seconds and sends a new `usage_api_status`.
 `needs_login` means Claude Code's login is missing, expired or rejected; running `claude` once
 refreshes it. `detail` is written by the daemon (no payload content); `usage_api_status` is sent
 when it changes.
+
+Antigravity (`"antigravity"` in `usage_api`, `usage_api_status` with `"agent": "antigravity"`):
+the daemon runs Antigravity's own CLI, `agy -p /usage --output-format json`, never its login
+(`docs/usage-antigravity.md`). Off until the user turns it on: `[usage] antigravity_agy` (this
+computer), `antigravity_agy_servers` (each server set up for Antigravity, over ssh); clients run
+`agentail usage-api on|off [--servers] --agent antigravity`. Its `USAGE_API` has two more states,
+`missing` (no `agy` on this computer) and `no_quota` (agy shows no quota for the account: an API
+key, or a plan without per-model quotas), and one more field, `"used": bool` (Antigravity is set
+up here or on a server; clients offer the switches only then, or while one is on). Its readings
+have one window per model group and length, labelled with the group ("Gemini", "Claude and
+GPT"), and no plan.
 
 ```
 SETTINGS = {"usage": true,   # since 0.0.4

@@ -407,7 +407,7 @@ handler 字段:`type = "command"`、`command`(字符串,整行交给 shell)、`t
 ### 6.5 产品与远程
 
 - 文档写明 hooks 支持 App、CLI、IDE 扩展(VS Code 等)、独立 IDE [文档]。但 2026-08 有人实测 CLI 1.1.10 触发、IDE 2.1.1 和 App 2.5.0 不触发 [论坛];App 2.6.0 的更新日志写"自定义 hook 现在会在回合结束时运行,而不是在触发前被跳过"。Linux 上没有任何报告:三个产品都要实测 `TODO(M0)`。
-- VS Code 扩展首次启动时自动安装本地 `agy` 后台服务(`agy --hub`,`antigravity.serverPort`)[文档]。它用哪个 `<app_data_dir>`、Remote-SSH 时后台和 hook 跑在哪一侧,文档没写 [推断:跑在远程一侧] `TODO(M0)`。
+- VS Code 扩展首次启动时自动安装本地 `agy` 后台服务(`agy --hub`,`antigravity.serverPort`)[文档]。✅ 已实测(2026-12-01,扩展 1.13.0、App 2.36.0、agy 1.5.21,你的桌面):扩展自带一份 `~/.gemini/bin/agy`(旁边有 `agy.version.json`),以 `~/.gemini/bin/agy --hub --hub-port=N --app_data_dir=antigravity` 运行,即和 App 共用 `~/.gemini/antigravity`;CLI 安装器装的是 `~/.local/bin/agy`。Remote-SSH 时后台和 hook 跑在哪一侧仍未知 [推断:跑在远程一侧] `TODO(M0)`。
 - App 的 "Connect over SSH"(App 2.33.0 起):在服务器上装 `~/.antigravity-hub-server/`,agent、工具、hooks 都在服务器上运行,从服务器的 `~/.gemini/` 加载 [文档:ssh]。所以 `add-host` 写服务器上的 `~/.gemini/config/hooks.json` 就能覆盖。
 - CLI 二进制 `agy`,默认 `~/.local/bin/agy`(探测脚本已经会看 `~/.local/bin`)[文档]。
 - 会话记录:`<app_data_dir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`,`<app_data_dir>` 是 `~/.gemini/antigravity`(App)、`~/.gemini/antigravity-cli`(CLI)、`~/.gemini/antigravity-ide`(独立 IDE)[文档]。这三个目录加上 `config/hooks.json` 就是注册表的 `markers`;里面有没有 token 计数未查。

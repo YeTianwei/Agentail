@@ -83,6 +83,7 @@ usage at all.
 |---|---|---|
 | Claude Code (Pro / Max) | the input Claude Code gives its status line in a terminal; if you turn it on, also Anthropic's usage endpoint, asked with Claude Code's login | whenever a terminal session answers; with the endpoint, also a few seconds after any Claude turn ends (at most once a minute) and when you open the panel |
 | Codex | Codex itself (`codex app-server`), else its session files | when you open the panel (at most once a minute) |
+| Antigravity | if you turn it on, Antigravity's own CLI: `agy -p /usage` | a few seconds after any Antigravity turn ends and when you open the panel (at most once a minute) |
 
 **Claude and your login (off until you turn it on).** Claude Code only hands its limits to the
 status line of an interactive terminal session. The VS Code extension and Claude Desktop never do.
@@ -110,6 +111,14 @@ account, or when this computer's switch is off or its login has expired. A short
 there, nothing is installed, and the token never leaves the server. `agentail usage-api off --all`
 turns both off. `agentail doctor` shows how the query is doing. While this computer's switch is
 off, the Usage section says so in one line.
+
+**Antigravity (off until you turn it on).** Agentail runs Antigravity's own command,
+`agy -p /usage --output-format json`, which shows the limits without starting a conversation or
+spending quota. It never reads Antigravity's login. It needs `agy`: the Antigravity CLI
+(`~/.local/bin/agy`), or the copy the VS Code extension keeps in `~/.gemini/bin`. Turn it on in
+the panel's settings or with `agentail usage-api on --agent antigravity`; the Servers switch
+(`--servers`) runs `agy` on each server over ssh. Each model group (Gemini; Claude and GPT) has a
+5-hour and a weekly row.
 
 Agentail also wraps your status line command so that terminal sessions on your servers report
 too. The command still gets the same input and prints the same output, and uninstalling puts it
@@ -381,7 +390,7 @@ prints the command that fixes each problem.
 | `agentail notifications on\|off\|status [--turn-done\|--attention\|--details]` | desktop notifications: both kinds, one of them, or the prompt and command in them (also in the panel's settings) |
 | `agentail approvals on\|off\|status` | answering permission prompts from the panel (off until turned on; also in the panel's settings); `approvals wait codex N` sets how long Codex waits for it |
 | `agentail tokens [--by day\|week\|session\|model\|host]` | token counts in the terminal; `tokens on\|off\|status [--servers]` switches them (also in the panel's settings) |
-| `agentail usage-api on\|off\|status [--servers\|--all]` | the Claude usage query with Claude Code's login, this computer's or the servers' switch (both off until turned on; also in the panel's settings) |
+| `agentail usage-api on\|off\|status [--servers\|--all] [--agent antigravity]` | the Claude usage query with Claude Code's login, or with `--agent antigravity` running `agy -p /usage`; this computer's or the servers' switch (all off until turned on; also in the panel's settings) |
 | `journalctl --user -u agentail` | daemon log |
 | `agentail setup` | redo the automatic setup by hand |
 

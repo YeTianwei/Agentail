@@ -15,13 +15,15 @@ by you.
 | `~/.agentail/agentail-hook.py` | the hook script (also on every server) | dir 0700, file 0700 |
 | `~/.agentail/install.json`, `install-remote.json` | which agent config files Agentail changed, a hash of what it wrote and which backup holds the original: `install.json` for `install-local`, `install-remote.json` on a server for `add-host` (servers set up by earlier versions have `install.json`) | 0600 |
 | `~/.agentail/agent-dirs.json` | agent config dirs moved by `CLAUDE_CONFIG_DIR` / `CODEX_HOME` | 0600 |
+| `~/.agentail/agy-cwd/` | an empty dir that `agy -p /usage` runs in, here and on a server, while the Antigravity usage switches are on | dir 0700 |
 | `~/.agentail/backups/` | a copy of an agent config file (e.g. `claude.settings.json.1a2b3c4d.20261015-143000.bak`: agent, file, hash of its path, time) taken before every change by `install-local`, `uninstall-local`, `add-host` and `remove-host`, here and in the server's `~/.agentail/backups/`. These can contain whatever the config holds, API keys included. The 5 newest per file are kept, plus the original that uninstalling restores | dir 0700, files 0600 |
 | server: `~/.agentail/home-id`, `~/.agentail/run/` | a random id that tells servers sharing one `$HOME` apart; the tunnel socket when `/run/user/<uid>` is missing | dir 0700 |
 | `$XDG_RUNTIME_DIR/agentail/` | the daemon's sockets (in memory, gone at logout) | dir 0700, sockets 0600 |
 | `agentail daemon --record DIR` | for debugging only: every raw hook message (full prompts, commands, file contents) in `DIR/<agent>/<host>.jsonl`. Review before sharing | dirs 0700, files 0600 |
 
 Agentail reads Claude Code's login (`~/.claude/.credentials.json`) for the usage query but never
-writes or copies the token, and never reads `~/.codex/auth.json`. For token counts it reads the
+writes or copies the token, and never reads `~/.codex/auth.json`. For Antigravity it only runs
+`agy` and reads none of Antigravity's files besides its hooks file (`~/.gemini/config/hooks.json`). For token counts it reads the
 agents' session files (`~/.claude/projects`, `~/.codex/sessions`, `~/.codex/archived_sessions`,
 here and on your servers) and keeps only the numbers.
 

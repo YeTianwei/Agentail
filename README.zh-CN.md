@@ -71,6 +71,7 @@
 |---|---|---|
 | Claude Code（Pro / Max） | 终端里 Claude Code 传给状态栏的数据；开启查询后，还会用 Claude Code 的登录调用 Anthropic 的用量接口 | 终端会话每次回复时；开启查询后，每轮 Claude 对话结束几秒后（每分钟最多一次）和打开面板时也会刷新 |
 | Codex | Codex 本身（`codex app-server`），不可用时读它的会话文件 | 打开面板时（每分钟最多一次） |
+| Antigravity | 开启后运行 Antigravity 自己的命令行：`agy -p /usage` | 每轮 Antigravity 对话结束几秒后和打开面板时（每分钟最多一次） |
 
 **用 Claude 登录查询（默认关闭，需要手动开启）。** Claude Code 只在终端的交互式会话里把额度传给状态栏，
 VS Code 插件和 Claude Desktop 都不会。为此，Agentail 可以像 Claude Code 的 `/usage` 命令那样，
@@ -92,6 +93,12 @@ Claude Code。Anthropic 怎么对待第三方工具发来的这类请求，由 A
 或者本机开关没开、本机登录已过期。服务器上只临时运行一小段 Python 脚本，不安装任何东西，令牌也不会离开服务器。
 `agentail usage-api off --all` 可以同时关掉两个开关。`agentail doctor` 可以查看查询是否正常。
 本机开关关着的时候，用量区会有一行提示。
+
+**Antigravity（默认关闭，需要手动开启）。** Agentail 运行 Antigravity 自己的命令
+`agy -p /usage --output-format json`，它显示额度，不会开启对话，也不消耗额度。Agentail 不读取 Antigravity 的登录。
+需要有 `agy`：Antigravity 命令行（`~/.local/bin/agy`），或 VS Code 插件自带的 `~/.gemini/bin/agy`。
+在面板设置里打开，或运行 `agentail usage-api on --agent antigravity`；「服务器」开关（`--servers`）通过 ssh
+在每台服务器上运行 `agy`。每个模型组（Gemini；Claude 和 GPT）各有 5 小时和每周两行。
 
 为了让服务器上的终端会话也能上报用量，Agentail 会包装你的状态栏命令。命令的输入和输出都和原来一样，
 卸载时会恢复原样。Agentail 不会读取 `~/.codex/auth.json`。
@@ -333,7 +340,7 @@ agentail doctor
 | `agentail notifications on\|off\|status [--turn-done\|--attention\|--details]` | 桌面通知：两类一起开关、只开关其中一类，或通知里是否带 prompt 和命令（面板设置里也能改） |
 | `agentail approvals on\|off\|status` | 是否在面板里处理授权请求（默认关闭；面板设置里也能改）；`approvals wait codex N` 设置 Codex 等面板多久 |
 | `agentail tokens [--by day\|week\|session\|model\|host]` | 在终端里查看 token 统计；`tokens on\|off\|status [--servers]` 开关统计（面板设置里也能改） |
-| `agentail usage-api on\|off\|status [--servers\|--all]` | 用 Claude Code 的登录查询 Claude 用量，分本机和服务器两个开关（默认都关闭；面板设置里也能改） |
+| `agentail usage-api on\|off\|status [--servers\|--all] [--agent antigravity]` | 用 Claude Code 的登录查询 Claude 用量；加 `--agent antigravity` 则运行 `agy -p /usage` 查 Antigravity 用量。分本机和服务器两个开关（默认都关闭；面板设置里也能改） |
 | `journalctl --user -u agentail` | 查看 daemon 日志 |
 | `agentail setup` | 手动重新执行一遍自动配置 |
 

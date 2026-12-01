@@ -34,7 +34,9 @@ HOOK_TIMEOUT_S = 5  # the script itself gives up after ~1 s
 TOOL_EVENTS = ("PreToolUse", "PostToolUse")
 CONFIG_FILE = "config/hooks.json"
 # Inside ~/.gemini: the App's, the CLI's and the standalone IDE's data dirs, and the hooks
-# file itself. TODO(M0): which dir the VS Code extension (its `agy --hub` backend) uses.
+# file itself. The VS Code extension runs its own ~/.gemini/bin/agy as
+# `agy --hub --app_data_dir=antigravity`, so it uses the App's dir (verified on 2026-12-01 with
+# extension 1.13.0, App 2.36.0, agy 1.5.21).
 MARKERS = ("antigravity", "antigravity-cli", "antigravity-ide", CONFIG_FILE)
 
 

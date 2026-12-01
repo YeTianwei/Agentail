@@ -525,7 +525,7 @@ git push origin main && git tag v0.0.7 && git push origin v0.0.7
 
 ### Antigravity(2026-12-01,分支 `antigravity`)
 
-**范围**(2026-12-01 你决定):只显示状态;你用的是 App、VS Code 扩展和 `agy` CLI。调研见 `agent-hooks-notes.md` §6。
+**范围**(2026-12-01 你决定):状态只显示(没有审批);额度默认关闭、在设置里打开、只运行 `agy`(见下)。你用的产品:**本机** `agy` CLI、VS Code 扩展和 App;**服务器** `agy` CLI 和 VS Code 扩展(Remote-SSH)。调研见 `agent-hooks-notes.md` §6。
 
 **Gemini CLI 不再支持**(2026-12-01 你决定):2026-06-18 起免费 / Google AI Pro / Ultra 账号从 Gemini CLI 转到了 Antigravity CLI `agy`,Gemini CLI 只剩 Code Assist Standard / Enterprise、API key 和 Vertex 用户,你和你的用户都不在其中。恢复出来的实现(提交 `a62d747`)没有合并,分支 `gemini-cli` 已按你的要求删除;以后需要时仍可从 `d24b53c` 恢复。上面「0.0.6 之后:Qwen Code、Gemini CLI」一节中 Gemini 的部分就此作废。
 
@@ -545,7 +545,7 @@ systemctl --user stop agentail        # 先停掉包里的 daemon
 .venv/bin/agentail daemon --record recordings/   # 另开终端,一直开着
 ```
 
-然后在 **App、VS Code 扩展、`agy`** 里各做一遍同样的操作:开新对话 → 问一个要跑命令的问题 → 批准一次 → 等它答完 → 再问一个问题,中途按一次 Esc(或点停止)→ 退出。每做完一个,告诉我:
+然后在本机的 **App、VS Code 扩展、`agy`** 里各做一遍同样的操作:开新对话 → 问一个要跑命令的问题 → 批准一次 → 等它答完 → 再问一个问题,中途按一次 Esc(或点停止)→ 退出。每做完一个,告诉我:
 
 1. 这个产品有没有触发 hook(`recordings/antigravity/local.jsonl` 有没有新行;面板里有没有 Antigravity 分组);
 2. 界面上有没有因为 hook 出现的报错或提示(我们的 hook 什么都不输出);
@@ -553,11 +553,34 @@ systemctl --user stop agentail        # 先停掉包里的 daemon
 
 `agy` 里还可以输入 `/hooks`,看 `agentail-hook` 是否列为已加载。最后把 `recordings/antigravity/*.jsonl` 去掉隐私后发给我,我用它替换合成数据、核对 `PreInvocation` 的 `invocationNum` 和 Esc 时的 `terminationReason`。
 
-👤 远程(有一台已 `add-host` 的服务器时):`agentail add-host <服务器>`(会在服务器的 `~/.gemini/config/hooks.json` 写入);再用 VS Code 扩展经 Remote-SSH 连上去问一个问题,以及用 App 的 "Connect over SSH" 连上去问一个问题,看面板里会话是否出现在这台服务器下(而不是本机)。服务器上没有 `~/.gemini/antigravity*` 时 add-host 不会选中 Antigravity,可以先在服务器上跑一次 `agy`,或用 `--agent antigravity`。
+👤 远程(有一台已 `add-host` 的服务器时):`agentail add-host <服务器>`(会在服务器的 `~/.gemini/config/hooks.json` 写入);再在服务器上跑一次 `agy` 问一个问题,以及用 VS Code 扩展经 Remote-SSH 连上去问一个问题,看面板里会话是否出现在这台服务器下(而不是本机)。服务器上没有 `~/.gemini/antigravity*` 时 add-host 不会选中 Antigravity,可以先在服务器上跑一次 `agy`,或用 `--agent antigravity`。
 
 验证完要恢复:`agentail uninstall-local`(或保留),`systemctl --user start agentail`。
 
-**以后可做(只记录,未实现)**:Antigravity 的额度。可行的只读来源:官方命令 `agy -p "/usage" --output-format json`(不消耗额度,FAQ 允许),或 `agy` statusLine 输入里的 `quota` / `plan_tier` 字段。**不要**读取 OAuth 令牌去调接口:Antigravity 的 FAQ / 服务条款禁止。
+**Antigravity 额度**(2026-12-01 你决定:照 Claude 的做法,默认关闭、在设置里打开、只运行 `agy`)。设计见 `docs/usage-antigravity.md`。
+
+☁️ 已完成(本机 `agy -p /usage` 的真实输出已用作测试数据;开关、面板和服务器部分未经真机验证):
+- daemon 运行 `agy -p /usage --output-format json`,不读任何令牌、不调内部接口(Antigravity 的 FAQ 禁止前者、允许后者)。`config.toml` 的 `[usage] antigravity_agy`(本机)、`antigravity_agy_servers`(服务器,经 ssh)两个开关,默认都关;关着时不启动任何进程。
+- 解析 agy 1.5.21 的真实输出(`tests/fixtures/antigravity/usage-agy-1.5.21.json`):每个模型组一个 5 小时、一个每周窗口,标签 "Gemini" / "Claude and GPT";1970 年的重置时间 = 没有重置时间;没有套餐名。
+- 找 agy:`install-local` 从 shell 记下的路径、PATH、`~/.local/bin/agy`、`~/.gemini/bin/agy`(VS Code 扩展自带的那份);服务器上同样顺序。在 `~/.agentail/agy-cwd`(空目录)里运行,超时 30 秒。
+- 何时运行和失败处理同 Claude:打开开关时、任何主机的 Antigravity Stop 之后 15 秒、打开面板且读数超过 1 分钟;没装 agy / 没有额度 / 没登录时停到下次打开面板。
+- 面板设置页 Usage limits 里新增 "Antigravity's limits from agy" 一组(本机 / 服务器两个开关),只在装了 Antigravity 的地方显示;`agentail usage-api on|off --agent antigravity [--servers]`;doctor 两行;`install-local` 提示一行。
+
+👤 额度真机验证:
+
+```bash
+cd /data2/Personal/Development/Agentail && git switch antigravity && pip install -e '.[dev]'
+agentail install-gnome-extension          # 然后注销再登录(X11:Alt+F2,r,回车)
+agentail install-local                     # 从 shell 运行:记下 agy 的路径("agy for the daemon: ...")
+systemctl --user restart agentail          # 或者像上面那样用 .venv/bin/agentail daemon 前台运行
+agy --version
+```
+
+1. **本机**:面板 → 齿轮 → Usage limits 里应有 "Antigravity's limits from agy";打开 "This computer"。几秒内开关下显示 "Last checked …",Usage 区出现 Antigravity 卡片,4 行(5h / Week × Gemini / Claude and GPT),百分比与 `agy` 里 `/usage` 一致。`agentail doctor` 的 `antigravity usage` 一行应为 ✓。
+2. **用一次再看**:在 App、VS Code 扩展或 `agy` 里问一个问题,答完约 15 秒后卡片的 "updated" 时间刷新。
+3. **服务器**(装了 `agy` 或 VS Code 扩展、已 `add-host` 的那台):先在服务器上运行 `agy --version` 和 `ls ~/.local/bin/agy ~/.gemini/bin/agy`,告诉我哪个存在;再在设置里打开 "Servers",在服务器上的 Antigravity 里问一个问题,约 15 秒后应出现一张 "via <服务器>" 的 Antigravity 卡片(和本机同一账号时数字相同,会分成两张卡片)。
+4. **关掉**两个开关:对应的卡片应立即消失。
+5. 如果某处没有结果,把 `agentail doctor` 的 `antigravity usage` 行和 `journalctl --user -u agentail | grep -i antigravity` 发给我(日志里没有 agy 的输出内容)。
 
 ---
 
