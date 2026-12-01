@@ -4,7 +4,7 @@
 
 ---
 
-## 0. 当前状态(0.0.7 待发布:Tokens 页图表与按主机分开,见 §3「0.0.7 发布」)
+## 0. 当前状态(0.0.8 待发布:Antigravity、用量限额单独成页,见 §3「0.0.8 发布」)
 
 下表是 0.0.1 时的模块清单,之后各版本的改动见 §3 各版本小节和 `CHANGELOG.md`。
 
@@ -603,6 +603,32 @@ agy --version
 **Antigravity Token 统计**(2026-12-01):扫描器读每个对话的 `~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/brain/<id>/.system_generated/logs/transcript.jsonl`(模型步骤行的 input / cache read / output 和模型名;按"对话 + step"去重;没有项目名),本机和 `agents` 含 `antigravity` 的服务器都读,第一次扫描回填历史。行格式没有文档 `TODO(M0)`,规则见 `token-stats-design.md` §3.2。
 
 👤 检查:重启前台 daemon(扫描器在 daemon 启动时加载一次),面板 → 柱状图按钮 → Tokens 页 → Agent 里出现 Antigravity(紫色),Model 里出现 `gemini-4-…`;数字和 Antigravity 自己的统计大致对得上(没有官方累计时,看 `agentail tokens --agent antigravity --by model`)。服务器(gpu7 等)上的对话在那边一轮结束后或打开面板时出现。
+
+### 0.0.8 发布 ☁️ + 👤
+
+☁️ 已完成(2026-12-01,分支 `release-0.0.8`,基于 `antigravity`):Antigravity(App、VS Code 扩展、`agy`;状态、额度、套餐名、Token 统计)、用量限额单独成页、各页可滚动并保留位置、设置页重排、用量卡片对齐、Token 页每次从 Today 开始;真实录制作为测试数据(`tests/fixtures/antigravity/recorded-2026-12-01.jsonl`),App 没有工作区时的会话按 home 目录显示。版本号 0.0.8、CHANGELOG(含已知限制)、两个 README(支持列表、亮点、路线图、安装行、动图说明)、重录的 `docs/images/demo.gif`、`.github/release-notes/v0.0.8.md`、扩展 `metadata.json` 的 version 升到 6、`dist/agentail_0.0.8.deb`。hook 脚本升到版本 4(`--keep`),本机由 daemon 启动时自动替换;`SETUP_VERSION` 不变(Claude / Codex 的配置不变,Codex 不用重新信任)。本机的 Antigravity hook 和状态栏包装由升级后首次启动自动装上;已添加的服务器要重新 `add-host` 才有 Antigravity(gpu7、gpu8、gpu9 已用开发版做过,gpu2、gpu10 还没有)。
+
+👤 你要做的:
+
+```bash
+cd /data2/Personal/Development/Agentail
+# 1. 停掉开发版:在跑 `.venv/bin/agentail daemon --record recordings/` 的终端按 Ctrl+C
+# 2. 去掉开发时链接到仓库的扩展(只删这个符号链接,不要 uninstall-gnome-extension),让包里的扩展生效
+rm ~/.local/share/gnome-shell/extensions/agentail@yetianwei.github.io
+# 3. 装 0.0.8;postinst 会(重新)启动 daemon
+sudo apt install ./dist/agentail_0.0.8.deb
+# 4. X11:Alt+F2,r,回车(或注销再登录);然后检查
+agentail --version && agentail doctor          # 0.0.8;antigravity hooks / usage / plan 各行为 ✓
+# 面板:右上角仪表盘 → 用量限额页(Antigravity · Pro);柱状图 → Tokens 从 Today 开始;齿轮 → 两列开关
+# 5. 还没有 Antigravity 的服务器(用包里的 agentail;共享 HOME 的也要每台跑)
+agentail add-host gpu2 && agentail add-host gpu10
+# 6. 合并到 main 并发布(main 可以快进到 release-0.0.8)
+git switch main && git merge --ff-only release-0.0.8
+git push origin main && git tag v0.0.8 && git push origin v0.0.8
+```
+
+推送标签后 workflow 会核对标签和版本号、构建 `.deb`,并用 `.github/release-notes/v0.0.8.md` 作为发布页说明。之后可以删掉已合并的分支 `antigravity`。
+
 ---
 
 ## 4. v1 之后(不在当前范围)

@@ -14,7 +14,7 @@ English · [简体中文](README.zh-CN.md)
 ![Linux](https://img.shields.io/badge/Linux-GNOME%2045%E2%80%9349-orange?logo=linux&logoColor=white)
 ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04-E95420?logo=ubuntu&logoColor=white)
 
-<img src="docs/images/demo.gif" alt="The Agentail panel: a permission request answered with Yes, the Tokens page for today, 7 days, 30 days and lifetime, then light colours and the panel in Chinese" width="452">
+<img src="docs/images/demo.gif" alt="The Agentail panel: a permission request answered with Yes, the Usage limits page, the Tokens page for today, 7 days, 30 days and lifetime, then light colours and the panel in Chinese" width="452">
 
 </div>
 
@@ -228,7 +228,7 @@ Download `agentail_<version>.deb` from
 [Releases](https://github.com/YeTianwei/Agentail/releases), then:
 
 ```bash
-sudo apt install ./agentail_0.0.7.deb
+sudo apt install ./agentail_0.0.8.deb
 ```
 
 **Log out and back in once** (on X11, Alt+F2, `r`, Enter is enough) and the capsule appears.

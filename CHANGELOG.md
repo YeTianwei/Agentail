@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.0.8 — 2026-12-01
+
+Antigravity, and a panel with a page for usage limits. Checked on the owner's GNOME 46 desktop
+with the Antigravity App 2.36.0, the VS Code extension 1.13.0 and agy 1.5.21, here and on a
+server; the redesigned Settings page and the Usage limits page in a headless GNOME Shell 46 too.
+
+### Added
+
+- **Antigravity** (the App, the VS Code extension and the `agy` CLI; here and on your servers).
+  Its hooks go into `~/.gemini/config/hooks.json`, the file all three read, under a set of its
+  own (`agentail-hook`); the rest of the file is left alone and uninstalling puts it back. A
+  session shows as working and, when its turn ends, as your turn; the tool it used shows once it
+  has run.
+- **Antigravity's usage limits**, off until you turn them on (Settings, or `agentail usage-api
+  on --agent antigravity [--servers]`). Agentail runs Antigravity's own `agy -p /usage --output-
+  format json`, which costs no quota, a few seconds after an Antigravity turn and when you open
+  the page; it never reads Antigravity's login. Each model group (Gemini; Claude and GPT) has a
+  5-hour and a weekly row, a group not used yet one line. `agy` is looked for in `~/.local/bin`
+  and in `~/.gemini/bin`, where the VS Code extension keeps its own; on a server over ssh.
+- **Antigravity's plan** on its card ("Antigravity · Pro"), from `agy`'s status line: Agentail
+  wraps it in `~/.gemini/antigravity-cli/settings.json` as it does Claude's, and your own status
+  line command keeps running. "Google AI Pro" shows as "Pro". The hook script's new `--keep`
+  option (hook script version 4) sends only the plan's name: the e-mail address and everything
+  else the status line is given stay on the machine.
+- **Antigravity on the Tokens page**, from each conversation's `transcript.jsonl` (input, cache
+  read and output; here and on your servers, history included). A model's reasoning efforts are
+  one row: `gemini-4-hydrogen-high` and `-medium` are "Gemini 4 Hydrogen".
+- A config dir that several agents share (`~/.gemini`) counts as used by an agent only when one
+  of that agent's own files is in it.
+
+### Changed
+
+- **Usage limits have a page of their own**, opened by the gauge button left of the Tokens
+  button; the sessions page lists only sessions. "Show usage limits" off hides the button.
+- **Every page scrolls and keeps its place.** The panel is rebuilt every few seconds, which sent
+  a scrolled page back to its top; the Settings and Tokens pages did not scroll at all.
+- **A tighter Settings page.** Notifications and approvals share a card; the usage and token
+  switches sit in two columns, This computer and Servers, a row per agent; the notes under the
+  switches are gone, a switch says something only when it needs you.
+- The usage cards' bars, percentages and reset times line up from card to card.
+- Sub-page titles are larger; the Tokens page opens at Today every time.
+
+### Known limitations
+
+- Antigravity sends no event when it asks for permission, so such a session shows as working,
+  not as needing you; there is no event when a conversation ends either. The App and the VS Code
+  extension have no status line: the plan shows once `agy` has run in a terminal.
+- Antigravity's `transcript.jsonl` and the JSON of `agy -p /usage` are not documented; a new
+  Antigravity may change them.
+- Servers added before 0.0.8 get Antigravity only after `agentail add-host <server>` again.
+
 ## 0.0.7 — 2026-10-31
 
 A Tokens page with charts, lists by agent, model, host and project, and servers that share a

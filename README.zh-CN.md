@@ -14,7 +14,7 @@
 ![Linux](https://img.shields.io/badge/Linux-GNOME%2045%E2%80%9349-orange?logo=linux&logoColor=white)
 ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04-E95420?logo=ubuntu&logoColor=white)
 
-<img src="docs/images/demo.gif" alt="Agentail 面板：点「Yes」批准一条授权请求，查看今日、7 天、30 天和累计的 Token 统计，再切换到浅色和中文" width="452">
+<img src="docs/images/demo.gif" alt="Agentail 面板：点「Yes」批准一条授权请求，打开用量限额页，查看今日、7 天、30 天和累计的 Token 统计，再切换到浅色和中文" width="452">
 
 </div>
 
@@ -187,7 +187,7 @@ Codex 会要求你重新信任改过的那条 hook（`/hooks`），本机和每�
 从 [Releases](https://github.com/YeTianwei/Agentail/releases) 下载 `agentail_<版本号>.deb`，然后安装：
 
 ```bash
-sudo apt install ./agentail_0.0.7.deb
+sudo apt install ./agentail_0.0.8.deb
 ```
 
 **注销并重新登录一次**（X11 下按 Alt+F2，输入 `r` 回车也行），顶栏上就会出现胶囊。
