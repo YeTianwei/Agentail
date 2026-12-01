@@ -117,7 +117,6 @@ export const ZH = {
     'Use dark colours': '使用深色',
     'Use light colours': '使用浅色',
     'Language': '语言',
-    'Notifications': '通知',
     "When it's your turn": '轮到你时',
     'When an agent needs your approval': '需要你批准时',
     'Show the prompt and the command': '显示 prompt 和命令',
@@ -195,7 +194,7 @@ export const ZH = {
     'No': '否',
     'Sending…': '正在发送…',
     '{n}s left': '还剩 {n} 秒',
-    'Approvals': '审批',
+    'Notifications & approvals': '通知与审批',
     'Answer permission prompts here': '在这里处理授权请求',
     // token counts
     'Tokens': 'Token 消耗',

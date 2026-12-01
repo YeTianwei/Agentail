@@ -170,8 +170,23 @@
 .agentail-settings-divider { height: 1px; margin: 4px 0; background-color: rgba(255, 255, 255, 0.08); }
 .agentail-settings-sub { spacing: 4px; }
 .agentail-settings-subtitle { font-size: 12.5px; font-weight: bold; color: #c0bfc4; padding: 2px 4px 0 4px; }
-.agentail-settings-agent { spacing: 6px; padding: 2px 4px 0 4px; }
-.agentail-settings-agent .agentail-settings-subtitle { padding: 0; }
+.agentail-settings-page { spacing: 10px; }
+.agentail-settings-page .agentail-group { spacing: 5px; }
+.agentail-settings-page .agentail-card { padding: 6px 10px; }
+.agentail-settings-page .agentail-switch-button { padding: 5px 4px; }
+.agentail-settings-page .agentail-btn-lang { padding: 5px 8px; }
+/* Switches in two columns (This computer / Servers): the columns are as wide in every grid. */
+.agentail-grid { spacing: 0; }
+.agentail-grid-row { spacing: 4px; padding: 0 0 0 4px; }
+.agentail-grid-head { padding-top: 4px; }
+.agentail-grid-name { spacing: 8px; }
+.agentail-grid-col { width: 88px; }
+.agentail-grid-title { font-size: 11px; color: #8e8e94; padding-right: 4px; }
+/* 4px on the right as .agentail-switch-button: the switches end where the one-switch rows' do. */
+.agentail-grid-cell { padding: 5px 4px 5px 8px; border-radius: 10px; }
+.agentail-grid-cell:hover, .agentail-grid-cell:focus { background-color: rgba(255, 255, 255, 0.06); }
+.agentail-grid-status { padding: 0 4px 4px 4px; }
+.agentail-panel .agentail-grid .toggle-switch { width: 36px; height: 20px; }
 .agentail-switch-button { padding: 6px 4px; border-radius: 10px; }
 .agentail-lang-row { spacing: 6px; }
 .agentail-btn-lang { padding: 6px 8px; font-size: 12.5px; text-align: center; color: #c0bfc4; }
@@ -412,6 +427,9 @@
 .agentail-light .agentail-switch-row .toggle-switch { background-color: rgba(0, 0, 0, 0.28); border-radius: 10px; }
 .agentail-light .agentail-settings-divider { background-color: rgba(0, 0, 0, 0.08); }
 .agentail-light .agentail-settings-subtitle { color: #3d3d42; }
+.agentail-light .agentail-grid-title { color: #77767b; }
+.agentail-light .agentail-grid-cell:hover, .agentail-light .agentail-grid-cell:focus { background-color: rgba(0, 0, 0, 0.05); }
+.agentail-light .agentail-grid .toggle-switch { background-color: rgba(0, 0, 0, 0.28); border-radius: 10px; }
 .agentail-light .agentail-btn-lang { color: #3d3d42; }
 .agentail-light .agentail-btn-lang-on,
 .agentail-light .agentail-btn-lang-on:hover,

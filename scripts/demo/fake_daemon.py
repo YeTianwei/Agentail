@@ -295,7 +295,14 @@ def serve(conn):
             "hosts": HOSTS,
             "usage": USAGE,
             "usage_api": {
-                "claude": {"state": "ok", "detail": "", "ok_ts": NOW - 40, "servers": False}
+                "claude": {"state": "ok", "detail": "", "ok_ts": NOW - 40, "servers": False},
+                "antigravity": {
+                    "state": "ok",
+                    "detail": "",
+                    "ok_ts": NOW - 30,
+                    "servers": True,
+                    "used": True,
+                },
             },
             "settings": SETTINGS,
             "tokens": TOKENS,

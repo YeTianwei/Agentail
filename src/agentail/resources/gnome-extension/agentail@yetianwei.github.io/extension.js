@@ -618,7 +618,7 @@ class AgentailIndicator extends PanelMenu.Button {
     // -- settings ------------------------------------------------------------------------------
 
     _settingsPage() {
-        const page = vbox('agentail-groups', {x_expand: true});
+        const page = vbox('agentail-groups agentail-settings-page', {x_expand: true});
         const head = hbox('agentail-head', {x_expand: true});
         head.add_child(this._iconButton('go-previous-symbolic', _('Back'), () => {
             this._view = 'main';
@@ -630,37 +630,25 @@ class AgentailIndicator extends PanelMenu.Button {
         page.add_child(head);
         page.add_child(this._languageGroup());
         page.add_child(this._notificationGroup());
-        page.add_child(this._approvalGroup());
 
+        // Usage limits: the switch for the whole section, then (while it is on) one row per
+        // agent with a switch for this computer and one for the servers, in two columns.
         const settings = M.usageSettings(this._state, this._pending, Date.now() / 1000);
-        // One group: the Usage switch, and under a divider (while it is on) Claude's two,
-        // aligned with it.
+        const agy = M.antigravitySettings(this._state, this._pending, Date.now() / 1000);
         const usage = vbox('agentail-group', {x_expand: true});
         usage.add_child(label(_('Usage limits'), 'agentail-section'));
         const card = vbox('agentail-card agentail-settings', {x_expand: true});
-        if (!settings.available) {
-            const off = label(_('The agentail daemon is not running, or is too old for these settings.'),
-                'agentail-add-note');
-            off.clutter_text.line_wrap = true;
-            card.add_child(off);
-        }
+        if (!settings.available)
+            card.add_child(this._unavailable(_('The agentail daemon is not running, or is too old for these settings.')));
         card.add_child(this._switchRow(settings.usage));
-        if (settings.showClaude) {
+        const agents = [];
+        if (settings.showClaude)
+            agents.push({agent: 'claude', cells: settings.rows});
+        if (agy.show)
+            agents.push({agent: 'antigravity', cells: agy.rows});
+        if (agents.length) {
             card.add_child(new St.Widget({style_class: 'agentail-settings-divider', x_expand: true}));
-            const claude = vbox('agentail-settings-sub', {x_expand: true});
-            claude.add_child(this._settingsAgent('claude'));
-            for (const r of settings.rows)
-                claude.add_child(this._switchRow(r));
-            card.add_child(claude);
-        }
-        const agy = M.antigravitySettings(this._state, this._pending, Date.now() / 1000);
-        if (agy.show) {
-            card.add_child(new St.Widget({style_class: 'agentail-settings-divider', x_expand: true}));
-            const group = vbox('agentail-settings-sub', {x_expand: true});
-            group.add_child(this._settingsAgent('antigravity'));
-            for (const r of agy.rows)
-                group.add_child(this._switchRow(r));
-            card.add_child(group);
+            card.add_child(this._switchGrid(agents.map(a => ({...a, name: M.AGENT_NAME[a.agent] ?? a.agent}))));
         }
         usage.add_child(card);
         page.add_child(usage);
@@ -672,6 +660,76 @@ class AgentailIndicator extends PanelMenu.Button {
         }
         page.add_child(this._serversGroup(M.hostRows(this._state)));
         return page;
+    }
+
+    _unavailable(text) {
+        const off = label(text, 'agentail-add-note');
+        off.clutter_text.line_wrap = true;
+        return off;
+    }
+
+    // Switches in two columns, "This computer" and "Servers": a header, then a row per item (an
+    // agent with its icon, or a feature) with its two switches. Under a row, what needs the user
+    // (a status) or that a choice is being saved; under the grid, why a column is off ("Add a
+    // server first."). Each switch is its own button, named "<row> · <column>" for screen readers.
+    _switchGrid(rows) {
+        const grid = vbox('agentail-grid', {x_expand: true});
+        const head = hbox('agentail-grid-row agentail-grid-head', {x_expand: true});
+        head.add_child(new St.Widget({x_expand: true}));
+        for (const title of [_('This computer'), _('Servers')]) {
+            const col = hbox('agentail-grid-col');
+            // Right-aligned like the switches under it, so the last column lines up with the
+            // switches of the one-switch rows above (Show usage limits).
+            const l = label(title, 'agentail-grid-title', {xExpand: true});
+            l.x_align = Clutter.ActorAlign.END;
+            col.add_child(l);
+            head.add_child(col);
+        }
+        grid.add_child(head);
+        const notes = new Set();
+        for (const r of rows) {
+            const row = hbox('agentail-grid-row', {x_expand: true});
+            const name = hbox('agentail-grid-name', {x_expand: true});
+            if (r.agent) {
+                name.add_child(new St.Icon({
+                    gicon: this._gicon(`agent-${r.agent}.png`),
+                    icon_size: 16,
+                    y_align: Clutter.ActorAlign.CENTER,
+                }));
+            }
+            name.add_child(label(r.name, 'agentail-switch-title', {ellipsize: true, xExpand: true}));
+            row.add_child(name);
+            for (const c of r.cells) {
+                row.add_child(this._switchCell(c, `${r.name} · ${c.title}`));
+                c.notes.forEach(n => notes.add(n));
+            }
+            grid.add_child(row);
+            const status = r.cells.some(c => c.saving) ? _('Saving…') : r.cells.map(c => c.status).find(s => s);
+            if (status)
+                grid.add_child(label(status, 'agentail-switch-status agentail-grid-status'));
+        }
+        for (const n of notes)
+            grid.add_child(label(n, 'agentail-add-note agentail-grid-status'));
+        return grid;
+    }
+
+    _switchCell(c, name) {
+        const col = hbox('agentail-grid-col');
+        const button = new St.Button({
+            style_class: 'agentail-grid-cell',
+            reactive: c.enabled,
+            can_focus: c.enabled,
+            track_hover: c.enabled,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.END,
+            accessible_name: name,
+            child: new PopupMenu.Switch(c.on),
+        });
+        if (!c.enabled)
+            button.opacity = 110;
+        button.connect('clicked', () => this._setSwitch(c.id, !c.on));
+        col.add_child(button);
+        return col;
     }
 
     // System / English / 中文: the panel and its notifications. Each language is named in
@@ -702,37 +760,21 @@ class AgentailIndicator extends PanelMenu.Button {
         return group;
     }
 
-    // When it's your turn / when an agent needs you / with the prompt and the command.
+    // When it's your turn / when an agent needs you / with the prompt and the command, and under
+    // a divider whether permission prompts are answered here (Approvals): one card, as both are
+    // about an agent that waits for the user.
     _notificationGroup() {
         const settings = M.notificationSettings(this._state, this._pending);
+        const approvals = M.approvalSettings(this._state, this._pending);
         const group = vbox('agentail-group', {x_expand: true});
-        group.add_child(label(_('Notifications'), 'agentail-section'));
+        group.add_child(label(_('Notifications & approvals'), 'agentail-section'));
         const card = vbox('agentail-card agentail-settings', {x_expand: true});
-        if (!settings.available) {
-            const off = label(_('The agentail daemon is not running, or is too old for this setting.'),
-                'agentail-add-note');
-            off.clutter_text.line_wrap = true;
-            card.add_child(off);
-        }
+        if (!settings.available || !approvals.available)
+            card.add_child(this._unavailable(_('The agentail daemon is not running, or is too old for this setting.')));
         for (const r of settings.rows)
             card.add_child(this._switchRow(r));
-        group.add_child(card);
-        return group;
-    }
-
-    // Answer permission prompts here: the switch.
-    _approvalGroup() {
-        const settings = M.approvalSettings(this._state, this._pending);
-        const group = vbox('agentail-group', {x_expand: true});
-        group.add_child(label(_('Approvals'), 'agentail-section'));
-        const card = vbox('agentail-card agentail-settings', {x_expand: true});
-        if (!settings.available) {
-            const off = label(_('The agentail daemon is not running, or is too old for this setting.'),
-                'agentail-add-note');
-            off.clutter_text.line_wrap = true;
-            card.add_child(off);
-        }
-        card.add_child(this._switchRow(settings.toggle));
+        card.add_child(new St.Widget({style_class: 'agentail-settings-divider', x_expand: true}));
+        card.add_child(this._switchRow(approvals.toggle));
         group.add_child(card);
         return group;
     }
@@ -744,18 +786,6 @@ class AgentailIndicator extends PanelMenu.Button {
         this._topSig = '';  // the capsule's text is in the old language
         this._renderTopBar();
         this._renderPanel();
-    }
-
-    // A group's title in the Usage limits settings: the agent's icon and name, as on its card.
-    _settingsAgent(agent) {
-        const row = hbox('agentail-settings-agent', {x_expand: true});
-        row.add_child(new St.Icon({
-            gicon: this._gicon(`agent-${agent}.png`),
-            icon_size: 14,
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-        row.add_child(label(M.AGENT_NAME[agent] ?? agent, 'agentail-settings-subtitle'));
-        return row;
     }
 
     // One switch: a title and what it does, the switch on the right; the whole row toggles.
@@ -1139,14 +1169,10 @@ class AgentailIndicator extends PanelMenu.Button {
         const group = vbox('agentail-group', {x_expand: true});
         group.add_child(label(_('Token counts'), 'agentail-section'));
         const card = vbox('agentail-card agentail-settings', {x_expand: true});
-        if (!settings.available) {
-            const off = label(_('The agentail daemon is not running, or is too old for this setting.'),
-                'agentail-add-note');
-            off.clutter_text.line_wrap = true;
-            card.add_child(off);
-        }
-        for (const r of settings.rows)
-            card.add_child(this._switchRow(r));
+        if (!settings.available)
+            card.add_child(this._unavailable(_('The agentail daemon is not running, or is too old for this setting.')));
+        // The same two columns as Usage limits: counting here, and on the servers.
+        card.add_child(this._switchGrid([{agent: null, name: settings.rows[0].title, cells: settings.rows}]));
         group.add_child(card);
         return group;
     }
