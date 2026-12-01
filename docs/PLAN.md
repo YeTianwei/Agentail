@@ -538,11 +538,12 @@ git push origin main && git tag v0.0.7 && git push origin v0.0.7
 👤 真机验证(本机):
 
 ```bash
-cd /data2/Personal/Development/Agentail && git switch antigravity
-agentail install-local --dry-run      # 看 ~/.gemini/config/hooks.json 的改动:只多一个 "agentail-hook" 键
-agentail install-local
-systemctl --user stop agentail        # 先停掉包里的 daemon
-.venv/bin/agentail daemon --record recordings/   # 另开终端,一直开着
+cd /data2/Personal/Development/Agentail && git switch antigravity && .venv/bin/pip install -e '.[dev]'
+# 这台机器装了 .deb:下面一律用仓库的 .venv/bin/agentail,包里的 agentail 没有这个分支的改动
+.venv/bin/agentail install-local --dry-run      # 看 ~/.gemini/config/hooks.json 的改动:只多一个 "agentail-hook" 键
+.venv/bin/agentail install-local
+systemctl --user stop agentail                  # 先停掉包里的 daemon
+.venv/bin/agentail daemon --record recordings/  # 另开终端,一直开着
 ```
 
 然后在本机的 **App、VS Code 扩展、`agy`** 里各做一遍同样的操作:开新对话 → 问一个要跑命令的问题 → 批准一次 → 等它答完 → 再问一个问题,中途按一次 Esc(或点停止)→ 退出。每做完一个,告诉我:
@@ -555,7 +556,7 @@ systemctl --user stop agentail        # 先停掉包里的 daemon
 
 👤 远程(有一台已 `add-host` 的服务器时):`agentail add-host <服务器>`(会在服务器的 `~/.gemini/config/hooks.json` 写入);再在服务器上跑一次 `agy` 问一个问题,以及用 VS Code 扩展经 Remote-SSH 连上去问一个问题,看面板里会话是否出现在这台服务器下(而不是本机)。服务器上没有 `~/.gemini/antigravity*` 时 add-host 不会选中 Antigravity,可以先在服务器上跑一次 `agy`,或用 `--agent antigravity`。
 
-验证完要恢复:`agentail uninstall-local`(或保留),`systemctl --user start agentail`。
+验证完要恢复:Ctrl+C 停掉前台 daemon,`systemctl --user start agentail`;要去掉 hook 用 `.venv/bin/agentail uninstall-local`。开发版扩展的链接按「0.0.7 发布」第 2 步去掉。
 
 **Antigravity 额度**(2026-12-01 你决定:照 Claude 的做法,默认关闭、在设置里打开、只运行 `agy`)。设计见 `docs/usage-antigravity.md`。
 
@@ -569,18 +570,18 @@ systemctl --user stop agentail        # 先停掉包里的 daemon
 👤 额度真机验证:
 
 ```bash
-cd /data2/Personal/Development/Agentail && git switch antigravity && pip install -e '.[dev]'
-agentail install-gnome-extension          # 然后注销再登录(X11:Alt+F2,r,回车)
-agentail install-local                     # 从 shell 运行:记下 agy 的路径("agy for the daemon: ...")
-systemctl --user restart agentail          # 或者像上面那样用 .venv/bin/agentail daemon 前台运行
+# 接着上面的状态做(已在 antigravity 分支、包里的 daemon 已停、.venv 的 daemon 在另一个终端前台运行)
+.venv/bin/agentail install-gnome-extension   # 然后注销再登录(X11:Alt+F2,r,回车)
+.venv/bin/agentail install-local             # 从 shell 运行:记下 agy 的路径("agy for the daemon: ...")
+# 然后在另一个终端 Ctrl+C,再运行一次 .venv/bin/agentail daemon --record recordings/,让它读到记下的路径
 agy --version
 ```
 
-1. **本机**:面板 → 齿轮 → Usage limits 里应有 "Antigravity's limits from agy";打开 "This computer"。几秒内开关下显示 "Last checked …",Usage 区出现 Antigravity 卡片,4 行(5h / Week × Gemini / Claude and GPT),百分比与 `agy` 里 `/usage` 一致。`agentail doctor` 的 `antigravity usage` 一行应为 ✓。
+1. **本机**:面板 → 齿轮 → Usage limits 里应有 "Antigravity's limits from agy";打开 "This computer"。几秒内开关下显示 "Last checked …",Usage 区出现 Antigravity 卡片,4 行(5h / Week × Gemini / Claude and GPT),百分比与 `agy` 里 `/usage` 一致。`.venv/bin/agentail doctor` 的 `antigravity usage` 一行应为 ✓。
 2. **用一次再看**:在 App、VS Code 扩展或 `agy` 里问一个问题,答完约 15 秒后卡片的 "updated" 时间刷新。
 3. **服务器**(装了 `agy` 或 VS Code 扩展、已 `add-host` 的那台):先在服务器上运行 `agy --version` 和 `ls ~/.local/bin/agy ~/.gemini/bin/agy`,告诉我哪个存在;再在设置里打开 "Servers",在服务器上的 Antigravity 里问一个问题,约 15 秒后应出现一张 "via <服务器>" 的 Antigravity 卡片(和本机同一账号时数字相同,会分成两张卡片)。
 4. **关掉**两个开关:对应的卡片应立即消失。
-5. 如果某处没有结果,把 `agentail doctor` 的 `antigravity usage` 行和 `journalctl --user -u agentail | grep -i antigravity` 发给我(日志里没有 agy 的输出内容)。
+5. 如果某处没有结果,把 `.venv/bin/agentail doctor` 的 `antigravity usage` 行和前台 daemon 终端里含 antigravity 的日志行发给我(日志里没有 agy 的输出内容)。
 
 ---
 
