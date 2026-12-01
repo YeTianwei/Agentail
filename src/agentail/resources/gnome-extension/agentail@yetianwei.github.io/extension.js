@@ -1165,7 +1165,11 @@ class AgentailIndicator extends PanelMenu.Button {
         box.add_child(top);
         for (const r of c.rows) {
             if (r.heading) {  // a group of windows (model.windowRows): plain text from the daemon
-                box.add_child(label(r.heading, 'agentail-usage-group', {ellipsize: true}));
+                const head = hbox('agentail-usage-row', {x_expand: true});
+                head.add_child(label(r.heading, 'agentail-usage-group', {ellipsize: true}));
+                if (r.note)
+                    head.add_child(label(r.note, 'agentail-usage-reset agentail-usage-group-note', {xExpand: true}));
+                box.add_child(head);
                 continue;
             }
             const row = hbox('agentail-usage-row', {x_expand: true});

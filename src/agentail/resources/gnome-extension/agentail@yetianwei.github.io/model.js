@@ -562,12 +562,18 @@ function windowRows(windows, now) {
         groups.get(scopes[i]).push(w);
     });
     const minutes = w => typeof w.window_minutes === 'number' ? w.window_minutes : Infinity;
+    // A group not used since its windows began (every one at 0% with no reset time, as
+    // Antigravity reports a model group nobody has used) is one line, after the others.
+    const unused = ws => ws.every(w => !(w.used_percent >= 0.5) && !(typeof w.resets_at === 'number' && w.resets_at > 0));
+    const names = [...groups.keys()].sort((a, b) => a.localeCompare(b));
     const rows = [];
-    for (const name of [...groups.keys()].sort((a, b) => a.localeCompare(b))) {
+    for (const name of names.filter(n => !unused(groups.get(n)))) {
         rows.push({heading: name});
         const members = groups.get(name).slice().sort((a, b) => minutes(a) - minutes(b));
         rows.push(...members.map(w => usageRow(w, now, false)));
     }
+    for (const name of names.filter(n => unused(groups.get(n))))
+        rows.push({heading: name, note: _('not used yet')});
     return rows;
 }
 
@@ -918,8 +924,11 @@ function requestsText(n) {
     return _('{count} requests', {count: fmtCount(n)});
 }
 
-// claude-opus-5-5 -> "Opus 5.5", claude-3-5-haiku-20241022 -> "Haiku 3.5"; any other name as
-// the agent wrote it; null (not recorded, or the smaller models added up) -> "Other".
+// claude-opus-5-5 -> "Opus 5.5", claude-3-5-haiku-20241022 -> "Haiku 3.5",
+// gemini-4-hydrogen-high -> "Gemini 4 Hydrogen" (Antigravity puts the reasoning effort at the
+// end of the id; its own /model calls it "Gemini 4 Hydrogen (High)", so the effort is left out
+// and listRows adds the efforts of one model up); any other name as the agent wrote it; null
+// (not recorded, or the smaller models added up) -> "Other".
 export function modelName(model) {
     if (model === null)
         return _('Other');
@@ -931,7 +940,33 @@ export function modelName(model) {
     m = /^claude-(\d+)(?:-(\d))?-(opus|sonnet|haiku)(?:-\d{8})?$/.exec(model);
     if (m)
         return `${cap(m[3])} ${version(m[1], m[2])}`;
+    m = /^gemini-(\d+(?:\.\d+)?)-([a-z]+)(?:-(?:minimal|low|medium|high|xhigh|max))?$/.exec(model);
+    if (m)
+        return `Gemini ${m[1]} ${cap(m[2])}`;
     return model;
+}
+
+// The model list with one row per shown name: the efforts of one Antigravity model
+// ("gemini-4-neon-high", "gemini-4-neon-low") are one model on the page. Largest first again
+// when rows were added up; otherwise the daemon's order.
+function mergedModels(rows) {
+    const out = [];
+    const seen = new Map();
+    for (const r of rows) {
+        const name = modelName(r.key);
+        const id = `${r.agent}\u0000${name}`;
+        if (r.key !== null && seen.has(id)) {
+            seen.get(id).total += r.total;
+            continue;
+        }
+        const row = {...r, name};
+        out.push(row);
+        if (r.key !== null)
+            seen.set(id, row);
+    }
+    if (out.length < rows.length)
+        out.sort((a, b) => b.total - a.total);
+    return out;
 }
 
 // "+18%" / "−5%": how `now` compares with `before`; '' when there was nothing before.
@@ -969,12 +1004,13 @@ function chartColumns(t, which, now) {
 // The rows of one list: a name, an agent (for its icon and colour) or a symbolic icon, the
 // total, and its share of the slice.
 function listRows(slice, group, all) {
-    return (slice[group] ?? []).map(r => {
+    const rows = slice[group] ?? [];
+    return (group === 'model' ? mergedModels(rows) : rows).map(r => {
         let name, icon = null;
         if (group === 'agent') {
             name = AGENT_NAME[r.key] ?? r.key;
         } else if (group === 'model') {
-            name = modelName(r.key);
+            name = r.name;
         } else if (group === 'host') {
             name = r.key === null ? _('Other') : r.key === 'local' ? _('This computer') : r.key;
             icon = r.key === 'local' ? 'computer-symbolic' : 'network-server-symbolic';

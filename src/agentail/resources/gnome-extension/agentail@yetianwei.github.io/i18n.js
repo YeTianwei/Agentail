@@ -96,6 +96,7 @@ export const ZH = {
     'Hide usage': '收起用量',
     'Show usage': '展开用量',
     'reset, waiting for the next update': '已重置，等待下次更新',
+    'not used yet': '尚未使用',
     'resets in {time}': '{time}后重置',
     'unlimited': '不限',
     '{amount} left': '剩余 {amount}',

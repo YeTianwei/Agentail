@@ -271,13 +271,20 @@ test('usage: plan names and per-model windows', () => {
 
 test('usage: several named groups get a heading each (Antigravity)', () => {
     const g = (pct, minutes, name) => ({...win(pct, minutes, NOW + 3600), label: name});
-    const st = withUsage([usage('local', 'antigravity', [g(0, 300, 'Claude and GPT'), g(6, 300, 'Gemini'),
-        g(0, 10080, 'Claude and GPT'), g(1, 10080, 'Gemini')])]);
+    const idle = (minutes, name) => ({...win(0, minutes), label: name});  // agy: no reset time
+    const st = withUsage([usage('local', 'antigravity', [idle(300, 'Claude and GPT'), g(6, 300, 'Gemini'),
+        idle(10080, 'Claude and GPT'), g(1, 10080, 'Gemini')])]);
     const [c] = M.usageCards(st, NOW);
     eq(c.rows.map(r => r.heading ?? [r.label, r.percent]),
-        ['Claude and GPT', ['5h', 0], ['Week', 0], 'Gemini', ['5h', 6], ['Week', 1]]);
+        ['Gemini', ['5h', 6], ['Week', 1], 'Claude and GPT']);
+    eq(c.rows[3].note, 'not used yet');  // every window at 0% with no reset: one line, last
     eq(c.labelWidth, M.usageLabelWidth(['5h', 'Week']));  // headings do not widen the column
     // Junk labels are cleaned in headings too.
+    // Used a little (no reset yet, or rounding to 0% with a reset): the windows stay.
+    const used = withUsage([usage('local', 'antigravity', [g(0, 300, 'Gemini'), g(1, 300, 'Claude and GPT'),
+        {...win(0, 10080), label: 'Other'}])]);
+    eq(M.usageCards(used, NOW)[0].rows.map(r => r.heading ?? r.label),
+        ['Claude and GPT', '5h', 'Gemini', '5h', 'Other']);
     const junk = withUsage([usage('local', 'antigravity', [g(1, 300, 'a\nb'), g(1, 300, 7)])]);
     eq(M.usageCards(junk, NOW)[0].rows.map(r => r.heading ?? r.label), ['7', '5h', 'a b', '5h']);
 });
@@ -768,6 +775,18 @@ const TOKENS7 = {
     day_start: day(29),
 };
 
+test('token counts: the efforts of one Antigravity model are one row', () => {
+    const st = make([]);
+    st.apply({type: 'tokens_update', tokens: {...TOKENS7, ranges: {...TOKENS7.ranges,
+        today: slice(counts(0, 0, 10000, 0), 50, [['claude', 6000], ['antigravity', 4000]], {model: [
+            ['claude', 'claude-opus-5-5', 3000], ['antigravity', 'gemini-4-hydrogen-high', 2500],
+            ['claude', 'claude-fable-5-2', 2000], ['antigravity', 'gemini-4-hydrogen-medium', 1000],
+            ['claude', null, 1000], ['antigravity', 'gemini-4-neon-high', 500]]})}}});
+    eq(M.tokenPage(st, 'today', 'model', null, NOW_T).rows.map(r => [r.name, r.agent, r.percent]),
+        [['Gemini 4 Hydrogen', 'antigravity', '35%'], ['Opus 5.5', 'claude', '30%'],
+            ['Fable 5.2', 'claude', '20%'], ['Other', 'claude', '10%'], ['Gemini 4 Neon', 'antigravity', '5%']]);
+});
+
 test('token counts: the same numbers as agentail tokens', () => {
     const cases = [[0, '0'], [999, '999'], [1000, '1.00k'], [1234, '1.23k'], [12345, '12.3k'],
         [123456, '123k'], [999499, '999k'], [999600, '1.00M'], [360461887, '360M'],
@@ -802,6 +821,8 @@ test('token counts: the Tokens page', () => {
         [['Claude Code', 'claude', null, '9.00k', '90%', 0.9], ['Codex', 'codex', null, '1.00k', '10%', 0.1]]);
     eq(page('today', 'model').rows.map(r => [r.name, r.agent, r.percent]),
         [['Opus 5.5', 'claude', '80%'], ['Other', 'claude', '10%'], ['gpt-6-astra', 'codex', '10%']]);
+    eq(['gemini-4-neon-high', 'gemini-4-hydrogen-medium', 'gemini-2.5-pro', 'gemini-4-x-y', 'gemini'].map(M.modelName),
+        ['Gemini 4 Neon', 'Gemini 4 Hydrogen', 'Gemini 2.5 Pro', 'gemini-4-x-y', 'gemini']);
     eq(page('today', 'host').rows.map(r => [r.name, r.agent, r.icon]),
         [['This computer', null, 'computer-symbolic'], ['gpu7·gpu8', null, 'network-server-symbolic']]);
     eq(page('today', 'project').rows.map(r => [r.name, r.icon, r.percent]),
