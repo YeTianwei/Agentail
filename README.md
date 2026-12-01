@@ -73,11 +73,12 @@ names the project and the machine only, not your prompt or the command (see
 
 ## 📊 Usage limits
 
-The panel's **Usage** section shows how much of your subscription is left. Each agent has a card
-with a bar for each window (5 hours, week), the percentage used and when it resets. The bar turns
+The gauge button at the top right of the panel, left of the Tokens button, opens the **Usage
+limits** page: how much of your subscription is left. Each agent has a card with a bar for each
+window (5 hours, week), the percentage used and when it resets. The bar turns
 orange from 70 % and red from 90 %. If you don't need it, turn off "Show usage limits" in the
 panel's settings (the gear, top right) or run `agentail usage off`. Agentail then collects no
-usage at all.
+usage at all, and the gauge button goes away.
 
 | Agent | Where the numbers come from | When they refresh |
 |---|---|---|
@@ -110,7 +111,7 @@ whenever this computer's query cannot cover it. That happens when the server use
 account, or when this computer's switch is off or its login has expired. A short Python script runs
 there, nothing is installed, and the token never leaves the server. `agentail usage-api off --all`
 turns both off. `agentail doctor` shows how the query is doing. While this computer's switch is
-off, the Usage section says so in one line.
+off, the Usage limits page says so in one line.
 
 **Antigravity (off until you turn it on).** Agentail runs Antigravity's own command,
 `agy -p /usage --output-format json`, which shows the limits without starting a conversation or
@@ -130,7 +131,7 @@ desktop, one card covers both.
 
 ## 🧮 Token counts
 
-The bar chart button at the top right of the panel, next to the settings, opens the **Tokens**
+The bar chart button at the top right of the panel, between the gauge and the settings, opens the **Tokens**
 page: how many tokens Claude Code, Codex and Antigravity used today, in the last 7 or 30 days, or over their
 lifetime. On top is the total with four kinds that do not overlap (input, cache write, cache
 read, output; thinking is part of the output), then a day's average, how it compares with the

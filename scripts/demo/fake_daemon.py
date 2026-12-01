@@ -120,6 +120,21 @@ USAGE = [
         "windows": [win(12, 300, 3 * 3600 + 2 * 60), win(30, 10080, 5 * 86400 + 9 * 3600)],
         "extras": [],
     },
+    {
+        "host": "local",
+        "agent": "antigravity",
+        "plan": "pro",
+        "updated_ts": NOW - 30,
+        "source": "agy",
+        "windows": [
+            {**win(18, 300, 2 * 3600 + 40 * 60), "label": "Gemini"},
+            {**win(6, 10080, 6 * 86400 + 2 * 3600), "label": "Gemini"},
+            # a model group nobody has used: agy reports no reset time
+            {**win(0, 300, 0), "resets_at": None, "label": "Claude and GPT"},
+            {**win(0, 10080, 0), "resets_at": None, "label": "Claude and GPT"},
+        ],
+        "extras": [],
+    },
 ]
 
 

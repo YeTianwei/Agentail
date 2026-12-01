@@ -92,9 +92,6 @@ export const ZH = {
     'Answer it in the terminal': '请在终端里处理',
     'Answer it in the terminal on {host}': '请在 {host} 的终端里处理',
     // usage
-    'Usage': '用量',
-    'Hide usage': '收起用量',
-    'Show usage': '展开用量',
     'reset, waiting for the next update': '已重置，等待下次更新',
     'not used yet': '尚未使用',
     'resets in {time}': '{time}后重置',
@@ -125,6 +122,8 @@ export const ZH = {
         'agentail daemon 没有运行，或者版本太旧，不支持这项设置。',
     'System': '跟随系统',
     'Usage limits': '用量限额',
+    'Usage limits are off. Turn them on in Settings.': '用量限额已关闭，可在设置中打开。',
+    'No limits yet: they appear after an agent finishes a turn.': '还没有限额数据：agent 完成一轮对话后会显示。',
     'The agentail daemon is not running, or is too old for these settings.':
         'agentail daemon 没有运行，或者版本太旧，不支持这些设置。',
     'Saving…': '正在保存…',

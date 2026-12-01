@@ -269,6 +269,15 @@ test('usage: plan names and per-model windows', () => {
     eq(M.usageCards(junk, NOW)[0].rows.map(r => r.label), ['5h · a b', 'Week']);
 });
 
+test('usage: the Usage limits page is offered unless switched off', () => {
+    const st = make([]);
+    ok(M.usageShown(st), 'an older daemon reports no switch: shown');
+    st.apply({type: 'settings', settings: {usage: true}});
+    ok(M.usageShown(st), 'on');
+    st.apply({type: 'settings', settings: {usage: false}});
+    ok(!M.usageShown(st), 'off');
+});
+
 test('usage: every card has the same label column', () => {
     const st = withUsage([usage('local', 'claude', [win(1, 300), {...win(3, 10080), label: 'Fable'}]),
         usage('local', 'codex', [win(1, 300), win(1, 10080)])]);

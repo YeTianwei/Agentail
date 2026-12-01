@@ -558,7 +558,7 @@ systemctl --user stop agentail                  # 先停掉包里的 daemon
 
 验证完要恢复:Ctrl+C 停掉前台 daemon,`systemctl --user start agentail`;要去掉 hook 用 `.venv/bin/agentail uninstall-local`。开发版扩展的链接按「0.0.7 发布」第 2 步去掉。
 
-**面板调整**(2026-12-01 你决定):所有用量卡片共用一个标签列宽,进度条、百分比和重置时间上下对齐;设置页 Usage limits 去掉所有说明小字(各组开头一句、开关下的说明、"Last checked …"),两组小标题改为图标加 "Claude" / "Antigravity",开关下只在出问题时(登录过期、没装 agy、查询失败)和没有服务器时("Add a server first.")显示一行。这取代 `usage-api-design.md` §4 里 2026-10-15 的设置页文字。同日再改(你:空白太多):设置页收紧间距;通知和审批合成一张卡片("Notifications & approvals");Usage limits 和 Token counts 改成两列开关("This computer" / "Servers"),每个 agent(带图标)或功能一行,开关右对齐、最右列与单个开关的行对齐。录制脚本的假数据加了 Antigravity。发布前用 `scripts/demo/record.sh` 重录 README 的动图。
+**面板调整**(2026-12-01 你决定):所有用量卡片共用一个标签列宽,进度条、百分比和重置时间上下对齐;设置页 Usage limits 去掉所有说明小字(各组开头一句、开关下的说明、"Last checked …"),两组小标题改为图标加 "Claude" / "Antigravity",开关下只在出问题时(登录过期、没装 agy、查询失败)和没有服务器时("Add a server first.")显示一行。这取代 `usage-api-design.md` §4 里 2026-10-15 的设置页文字。同日再改(你:空白太多):设置页收紧间距;通知和审批合成一张卡片("Notifications & approvals");Usage limits 和 Token counts 改成两列开关("This computer" / "Servers"),每个 agent(带图标)或功能一行,开关右对齐、最右列与单个开关的行对齐。录制脚本的假数据加了 Antigravity。发布前用 `scripts/demo/record.sh` 重录 README 的动图。同日再改(你:三个 agent 的额度让面板太长,而且面板不断刷新,往下滑会被打断):用量限额改为单独一页,由标题栏 Token 按钮左边的仪表盘按钮打开,主面板只剩会话;"Show usage limits" 仍默认打开,关掉时这个按钮也隐藏。每一页都可滚动,面板重建时保留滚动位置(之前每次重建都回到顶部,设置页和 Token 页还不能滚动)。子页面标题改为 15px 加粗。
 
 **Antigravity 额度**(2026-12-01 你决定:照 Claude 的做法,默认关闭、在设置里打开、只运行 `agy`)。设计见 `docs/usage-antigravity.md`。
 

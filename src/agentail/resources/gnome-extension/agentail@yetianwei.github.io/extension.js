@@ -67,10 +67,16 @@ function uiSocketPath() {
 // in ~/.config/agentail/panel.json.
 // Only this extension writes the file; anything unreadable falls back to the defaults. A null
 // theme or language follows the desktop.
-const PREFS_DEFAULT = {theme: null, language: null, usage_open: true, tokens_range: 'today', tokens_group: 'agent'};
+const PREFS_DEFAULT = {theme: null, language: null, tokens_range: 'today', tokens_group: 'agent'};
 
 function prefsPath() {
     return GLib.build_filenamev([GLib.get_user_config_dir(), 'agentail', 'panel.json']);
+}
+
+// The vertical adjustment of a scroll view: a property since GNOME Shell 46, the scroll bar's
+// before.
+function scrollAdjustment(scroll) {
+    return scroll.vadjustment ?? scroll.vscroll?.adjustment ?? null;
 }
 
 function loadPrefs() {
@@ -80,7 +86,6 @@ function loadPrefs() {
         return {
             theme: data.theme === 'light' || data.theme === 'dark' ? data.theme : null,
             language: LANGUAGES.includes(data.language) ? data.language : null,
-            usage_open: data.usage_open !== false,
             tokens_range: tokensRange(data.tokens_range),
             tokens_group: M.TOKEN_GROUPS.includes(data.tokens_group) ? data.tokens_group : 'agent',
         };
@@ -326,6 +331,7 @@ class AgentailIndicator extends PanelMenu.Button {
                 // its progress, or its result, in the settings where it started.
                 if (this._add.mode !== 'running')
                     this._view = 'main';
+                this._scrollMemo = null;  // reopened, every page starts at its top
                 this._settingsError = '';
                 if (['picking', 'confirm', 'result'].includes(this._add.mode))
                     this._add = {mode: 'idle', candidates: null, alias: '', ok: false, message: ''};
@@ -498,40 +504,48 @@ class AgentailIndicator extends PanelMenu.Button {
     _buildPanel() {
         const now = Date.now() / 1000;
         const st = this._state;
+        // The panel is rebuilt on every change and every few seconds (the ages): remember how
+        // far the page is scrolled, or scrolling down to a card is undone by the next rebuild.
+        const adj = this._scroll ? scrollAdjustment(this._scroll) : null;
+        if (adj)
+            this._scrollMemo = {view: this._scrollView, value: adj.value};
+        this._scroll = null;
         this._panel.destroy_all_children();
 
         if (this._outdated())
             this._panel.add_child(this._updateBanner());
+        let content;
         if (this._view === 'settings') {
-            this._panel.add_child(this._settingsPage());
-            return;
-        }
-        if (this._view === 'tokens') {
-            this._panel.add_child(this._tokensPage());
-            return;
-        }
-        if (!st.connected) {
+            content = this._settingsPage();
+        } else if (this._view === 'tokens') {
+            content = this._tokensPage();
+        } else if (this._view === 'usage') {
+            content = this._usagePage(now);
+        } else if (!st.connected) {
             this._panel.add_child(this._titleRow());
             this._panel.add_child(this._offline());
             return;
+        } else {
+            const groups = M.agentGroups(st, now);
+            content = vbox('agentail-groups', {x_expand: true});
+            if (!groups.length) {
+                content.add_child(this._titleRow());
+                content.add_child(this._empty());
+            }
+            // Usage limits, token counts, settings and the light/dark switch sit top right, on
+            // the first agent's row.
+            groups.forEach((g, i) => content.add_child(this._agentGroup(g, i === 0)));
+            // Servers are managed in the settings; here only the ones that cannot be reached.
+            const down = M.hostRows(st).filter(h => h.down);
+            if (down.length)
+                content.add_child(this._serverProblems(down));
         }
-        const groups = M.agentGroups(st, now);
-        const content = vbox('agentail-groups', {x_expand: true});
-        if (!groups.length) {
-            content.add_child(this._titleRow());
-            content.add_child(this._empty());
-        }
-        // Settings and the light/dark switch sit top right, on the first agent's row.
-        groups.forEach((g, i) => content.add_child(this._agentGroup(g, i === 0)));
-        // Servers are managed in the settings; here only the ones that cannot be reached.
-        const down = M.hostRows(st).filter(h => h.down);
-        if (down.length)
-            content.add_child(this._serverProblems(down));
-        const usage = M.usageCards(st, now);
-        const hint = M.usageHint(st);
-        if (usage.length || hint)
-            content.add_child(this._usage(usage, hint));
+        this._panel.add_child(this._scrolled(content));
+    }
 
+    // Every page scrolls once it is taller than the screen allows, and comes back from a
+    // rebuild where it was scrolled to (see _buildPanel); another page starts at its top.
+    _scrolled(content) {
         const scroll = new St.ScrollView({
             style_class: 'agentail-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
@@ -543,7 +557,60 @@ class AgentailIndicator extends PanelMenu.Button {
             scroll.set_child(content);
         else
             scroll.add_actor(content);
-        this._panel.add_child(scroll);
+        this._scroll = scroll;
+        this._scrollView = this._view;
+        const memo = this._scrollMemo;
+        const adj = scrollAdjustment(scroll);
+        if (adj && memo && memo.view === this._view && memo.value > 0) {
+            // The content has no height until it is laid out: wait for the first allocation.
+            const id = adj.connect('changed', () => {
+                const max = adj.upper - adj.page_size;
+                if (max <= 0)
+                    return;
+                adj.disconnect(id);
+                adj.value = Math.min(memo.value, max);
+            });
+        }
+        return scroll;
+    }
+
+    // A sub-page's top row: back to the sessions, the page's title, the light/dark switch.
+    _pageHead(title) {
+        const head = hbox('agentail-head', {x_expand: true});
+        head.add_child(this._iconButton('go-previous-symbolic', _('Back'), () => {
+            this._view = 'main';
+            this._settingsError = '';
+            this._renderPanel();
+        }));
+        head.add_child(label(title, 'agentail-page-title', {xExpand: true}));
+        head.add_child(this._themeButton());
+        return head;
+    }
+
+    // The Usage limits page: a card per account and agent (model.usageCards).
+    _usagePage(now) {
+        const page = vbox('agentail-groups', {x_expand: true});
+        page.add_child(this._pageHead(_('Usage limits')));
+        const note = text => {
+            const l = label(text, 'agentail-add-note');
+            l.clutter_text.line_wrap = true;
+            page.add_child(l);
+        };
+        if (!M.usageShown(this._state)) {
+            note(_('Usage limits are off. Turn them on in Settings.'));
+            return page;
+        }
+        const cards = M.usageCards(this._state, now);
+        const hint = M.usageHint(this._state);
+        if (hint) {
+            const l = label(hint, 'agentail-usage-hint');
+            l.clutter_text.line_wrap = true;
+            page.add_child(l);
+        }
+        cards.forEach(c => page.add_child(this._usageCard(c)));
+        if (!cards.length && !hint)
+            note(_('No limits yet: they appear after an agent finishes a turn.'));
+        return page;
     }
 
     // A top row with the buttons, for when there is no agent row to carry them.
@@ -554,10 +621,16 @@ class AgentailIndicator extends PanelMenu.Button {
         return row;
     }
 
-    // Top right of the panel: token counts (while the daemon has them), settings, then the
-    // light/dark switch.
+    // Top right of the panel: usage limits (unless switched off), token counts (while the
+    // daemon has them), settings, then the light/dark switch.
     _headButtons() {
         const box = hbox('agentail-head-buttons', {y_align: Clutter.ActorAlign.CENTER});
+        if (M.usageShown(this._state)) {
+            box.add_child(this._iconButton(this._gicon('usage-symbolic.svg'), _('Usage limits'), () => {
+                this._view = 'usage';
+                this._renderPanel();
+            }));
+        }
         if (M.tokensAvailable(this._state)) {
             box.add_child(this._iconButton(this._gicon('tokens-symbolic.svg'), _('Token counts'), () => {
                 this._view = 'tokens';
@@ -619,15 +692,7 @@ class AgentailIndicator extends PanelMenu.Button {
 
     _settingsPage() {
         const page = vbox('agentail-groups agentail-settings-page', {x_expand: true});
-        const head = hbox('agentail-head', {x_expand: true});
-        head.add_child(this._iconButton('go-previous-symbolic', _('Back'), () => {
-            this._view = 'main';
-            this._settingsError = '';
-            this._renderPanel();
-        }));
-        head.add_child(label(_('Settings'), 'agentail-section', {xExpand: true}));
-        head.add_child(this._themeButton());
-        page.add_child(head);
+        page.add_child(this._pageHead(_('Settings')));
         page.add_child(this._languageGroup());
         page.add_child(this._notificationGroup());
 
@@ -938,54 +1003,12 @@ class AgentailIndicator extends PanelMenu.Button {
         return b;
     }
 
-    _usage(cards, hint) {
-        const box = vbox('agentail-group', {x_expand: true});
-        const open = this._prefs.usage_open;
-        const head = hbox('agentail-servers-head', {x_expand: true});
-        head.add_child(label(_('Usage'), 'agentail-section', {xExpand: true}));
-        head.add_child(new St.Icon({
-            icon_name: open ? 'pan-down-symbolic' : 'pan-end-symbolic',
-            icon_size: 14,
-            style_class: 'agentail-chevron',
-        }));
-        const toggle = new St.Button({
-            style_class: 'agentail-servers-toggle',
-            reactive: true,
-            can_focus: true,
-            track_hover: true,
-            x_expand: true,
-            accessible_name: open ? _('Hide usage') : _('Show usage'),
-            child: head,
-        });
-        toggle.connect('clicked', () => {
-            this._prefs.usage_open = !open;
-            savePrefs(this._prefs);
-            this._renderPanel();
-        });
-        box.add_child(toggle);
-        if (open && hint) {
-            const l = label(hint, 'agentail-usage-hint');
-            l.clutter_text.line_wrap = true;
-            box.add_child(l);
-        }
-        if (open)
-            cards.forEach(c => box.add_child(this._usageCard(c)));
-        return box;
-    }
-
     // The Tokens page: today, the last 7 or 30 days, or everything kept. On top the total of
     // every agent and its four kinds, how it compares, and a column per hour or day (click one
     // to see only that hour or day); below, the totals by agent, model, host or project.
     _tokensPage() {
         const page = vbox('agentail-groups', {x_expand: true});
-        const head = hbox('agentail-head', {x_expand: true});
-        head.add_child(this._iconButton('go-previous-symbolic', _('Back'), () => {
-            this._view = 'main';
-            this._renderPanel();
-        }));
-        head.add_child(label(_('Tokens'), 'agentail-section', {xExpand: true}));
-        head.add_child(this._themeButton());
-        page.add_child(head);
+        page.add_child(this._pageHead(_('Tokens')));
 
         const t = M.tokenPage(this._state, this._prefs.tokens_range, this._prefs.tokens_group, this._tokensPick);
         if (!t) {

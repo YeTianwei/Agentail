@@ -1291,6 +1291,12 @@ export function settlePending(state, pending) {
     return out;
 }
 
+// Whether the panel offers the Usage limits page: unless switched off in Settings (default on,
+// also for a daemon too old to report the switch).
+export function usageShown(state) {
+    return state.settings.usage !== false;
+}
+
 // One line in the Usage section while this computer's switch is off and Claude is used here:
 // its limits then come only from terminal sessions. Null otherwise.
 export function usageHint(state) {

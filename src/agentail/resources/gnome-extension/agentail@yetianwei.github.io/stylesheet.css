@@ -130,6 +130,8 @@
 
 /* servers */
 .agentail-section { font-size: 12px; font-weight: bold; color: #8e8e94; padding: 0 4px; }
+/* A sub-page's title (Usage limits, Tokens, Settings): as large as a session's name. */
+.agentail-page-title { font-size: 15px; font-weight: bold; padding: 0 4px; }
 .agentail-hosts { spacing: 8px; padding: 10px 14px; }
 .agentail-host-row { spacing: 8px; }
 .agentail-host-name { font-size: 13px; }
