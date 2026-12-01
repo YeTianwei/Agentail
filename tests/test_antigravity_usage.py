@@ -386,3 +386,58 @@ def test_config_round_trip(runtime_env):
     text = paths.settings_file().read_text()
     assert "antigravity_agy = true" in text and "antigravity_agy_servers = false" in text
     assert os.stat(paths.settings_file()).st_size > 0
+
+
+# ---- doctor, the CLI and install-local ------------------------------------------------------
+
+
+def test_doctor_rows(runtime_env, isolated_home):
+    from agentail import doctor
+
+    def rows(snap=None):
+        return {c.name: c for c in doctor.agy_usage_checks(snap, now=1000.0)}
+
+    assert rows() == {}  # Antigravity is not set up here: nothing to say
+    (isolated_home / ".gemini" / "antigravity").mkdir(parents=True)
+    c = rows()["antigravity usage"]
+    assert c.status == doctor.INFO and c.hint == "agentail usage-api on --agent antigravity"
+    config.set_claude_usage_api(True, agent="antigravity")
+
+    def status(**s):
+        return rows({"usage_api": {"antigravity": s}})["antigravity usage"]
+
+    assert status(state="ok", ok_ts=940.0).status == doctor.OK
+    c = status(state="missing", detail="agy is not installed on this computer")
+    assert c.status == doctor.WARN and "agy" in c.hint
+    assert status(state="no_quota", detail="x").status == doctor.INFO
+    assert status(state="needs_login", detail="x").hint == "run agy once and sign in"
+    assert rows({"usage_api": {}})["antigravity usage"].status == doctor.WARN  # older daemon
+
+
+def test_cli_switches_antigravity_only(runtime_env, capsys):
+    from agentail import cli
+
+    assert cli.main(["usage-api", "on", "--agent", "antigravity"]) == 0
+    assert "agy -p /usage" in capsys.readouterr().out
+    sw = config.load_usage_switches()
+    assert (sw.agy_local, sw.agy_servers, sw.claude_api) == (True, False, None)
+    assert cli.main(["usage-api", "on", "--agent", "antigravity", "--servers"]) == 0
+    assert config.load_usage_switches().agy_servers is True
+    assert cli.main(["usage-api", "off", "--agent", "antigravity", "--all"]) == 0
+    sw = config.load_usage_switches()
+    assert (sw.antigravity_agy, sw.antigravity_agy_servers) == (False, False)
+    assert cli.main(["usage-api", "on"]) == 0  # no --agent: Claude, as before
+    assert config.load_usage_switches().claude_api is True
+
+
+def test_install_local_offers_it_once(runtime_env, isolated_home):
+    from agentail.install.local import install_local
+
+    (isolated_home / ".gemini" / "antigravity").mkdir(parents=True)
+    lines: list[str] = []
+    assert install_local(out=lines.append) == 0
+    assert ag.OFFER in lines
+    config.set_claude_usage_api(False, agent="antigravity")
+    lines.clear()
+    assert install_local(out=lines.append) == 0
+    assert ag.OFFER not in lines and ag.NOTE not in lines

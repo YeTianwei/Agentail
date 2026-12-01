@@ -503,6 +503,63 @@ def _usage_api_check(
     return Check(name, WARN, (detail or state) + last, f"journalctl --user -u {service.UNIT}")
 
 
+def agy_usage_checks(snapshot: dict[str, Any] | None, now: float | None = None) -> list[Check]:
+    """How the daemon's runs of ``agy -p /usage`` are doing (daemon/usage_antigravity.py), and
+    whether agy is run on the servers. Both are off until turned on; nothing is said where
+    Antigravity is not set up."""
+    switches = load_usage_switches()
+    spec = registry.get("antigravity")
+    try:
+        hosts = [h for h in load_hosts() if "antigravity" in h.agents]
+    except (OSError, ValueError):
+        hosts = []  # host_checks reports a broken hosts.toml
+    if not switches.enabled or spec is None or not (spec.used() or hosts):
+        return []
+    checks = []
+    name = "antigravity usage"
+    on = "agentail usage-api on --agent antigravity"
+    if not switches.agy_local:
+        checks.append(Check(name, INFO, "off: Antigravity's limits are not shown", on))
+    elif snapshot is not None:
+        checks.append(_agy_status_check(name, snapshot, time.time() if now is None else now))
+    if hosts:
+        sname = "antigravity usage servers"
+        if switches.agy_servers:
+            checks.append(Check(sname, INFO, "on: agy is run on each server over ssh"))
+        else:
+            checks.append(
+                Check(sname, INFO, "off: agy is not run on the servers", on + " --servers")
+            )
+    return checks
+
+
+def _agy_status_check(name: str, snapshot: dict[str, Any], now: float) -> Check:
+    api = snapshot.get("usage_api")
+    status = api.get("antigravity") if isinstance(api, dict) else None
+    if not isinstance(status, dict):
+        return Check(
+            name, WARN, "the daemon does not run agy", f"systemctl --user restart {service.UNIT}"
+        )
+    state, detail = clean(status.get("state"), 20), clean(status.get("detail"), 120)
+    ago = _ago(status.get("ok_ts"), now)
+    last = f" (last success {ago})" if ago else ""
+    if state == "ok":
+        return Check(name, OK, f"last run of agy {ago}" if ago else "last run of agy succeeded")
+    if state == "pending":
+        return Check(name, INFO, "waiting for the first run of agy")
+    if state == "missing":
+        return Check(
+            name, WARN, detail + last, "install the Antigravity CLI (agy) or its VS Code extension"
+        )
+    if state == "no_quota":
+        return Check(name, INFO, detail + last)
+    if state == "needs_login":
+        return Check(name, WARN, detail + last, "run agy once and sign in")
+    if state == "off":
+        return Check(name, INFO, "off in the daemon; it picks up config.toml within seconds")
+    return Check(name, WARN, (detail or state) + last, f"journalctl --user -u {service.UNIT}")
+
+
 def token_checks(snapshot: dict[str, Any] | None, now: float | None = None) -> list[Check]:
     """How the daemon's token scans are doing (daemon/token_stats.py): this computer's last
     scan, and each server's (servers sharing a $HOME are one line)."""
@@ -758,6 +815,7 @@ def run_checks(
         + local_checks()
         + approvals_checks()
         + usage_api_checks(snap)
+        + agy_usage_checks(snap)
         + token_checks(snap)
         + host_checks(snap)
         + extension_checks(run)

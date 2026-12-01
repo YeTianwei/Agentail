@@ -468,14 +468,20 @@ def install_local(
         if spec.trust_note:
             out(f"{spec.name}: {spec.trust_note}")
     from agentail.config import load_usage_switches
+    from agentail.daemon import usage_antigravity as agy
     from agentail.daemon.usage_claude_api import NOTE, OFFER
 
+    switches = load_usage_switches()
     if any(p.target.agent == "claude" for p in plans):
-        switches = load_usage_switches()
         if switches.local:
             out(NOTE)
         elif switches.enabled and not switches.decided:
             out(OFFER)
+    if any(p.target.agent == "antigravity" for p in plans):
+        if switches.agy_local:
+            out(agy.NOTE)
+        elif switches.enabled and not switches.agy_decided:
+            out(agy.OFFER)
     out(f"Events go to {paths.local_sock()}; start `agentail daemon` to receive them.")
     return 0
 

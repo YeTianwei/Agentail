@@ -80,9 +80,16 @@ def _build_parser() -> argparse.ArgumentParser:
 
     ua = sub.add_parser(
         "usage-api",
-        help="turn the Claude usage query (Claude Code's login, api.anthropic.com) on or off",
+        help="turn the Claude usage query (Claude Code's login, api.anthropic.com) or the "
+        "Antigravity one (`agy -p /usage`) on or off",
     )
     ua.add_argument("action", choices=["on", "off", "status"])
+    ua.add_argument(
+        "--agent",
+        choices=["claude", "antigravity"],
+        default="claude",
+        help="whose query (default: claude)",
+    )
     scope = ua.add_mutually_exclusive_group()
     scope.add_argument(
         "--servers",
@@ -203,23 +210,26 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "usage-api":
         from agentail import config, doctor
+        from agentail.daemon import usage_antigravity as agy
         from agentail.daemon import usage_claude_api as claude_api
 
+        claude = args.agent == "claude"
         if args.action != "status":
             on = args.action == "on"
             config.set_claude_usage_api(
                 None if args.servers else on,
                 servers=on if args.servers or args.all else None,
+                agent=args.agent,
             )
-        print(claude_api.NOTE)
+        print(claude_api.NOTE if claude else agy.NOTE)
         sw = config.load_usage_switches()
+        local, servers = (sw.local, sw.servers) if claude else (sw.agy_local, sw.agy_servers)
         print(
-            f"This computer: {'on' if sw.local else 'off'}. "
-            f"Servers: {'on' if sw.servers else 'off'}. ({paths.settings_file()})"
+            f"This computer: {'on' if local else 'off'}. "
+            f"Servers: {'on' if servers else 'off'}. ({paths.settings_file()})"
         )
-        for c in (
-            doctor.usage_api_checks(doctor.fetch_snapshot()) if args.action == "status" else []
-        ):
+        checks = doctor.usage_api_checks if claude else doctor.agy_usage_checks
+        for c in checks(doctor.fetch_snapshot()) if args.action == "status" else []:
             print(f"{doctor.MARK[c.status]} {c.detail}")
         return 0
     if args.command == "notifications":
