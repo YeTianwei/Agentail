@@ -53,7 +53,7 @@ import secrets
 import socket
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -103,10 +103,11 @@ fi
 if [ -d "$run_base/$(id -u)" ]; then echo run_user=yes; else echo run_user=no; fi
 echo "home_fs=$(stat -f -c %T "$HOME" 2>/dev/null)"
 # Arguments: per agent, name, env var overriding its config dir (or ""), the dir relative
-# to $HOME, its binary, "parent" if the env var replaces $HOME rather than the dir, and
-# its markers joined by ":" ("": the dir itself means the agent is used; AgentSpec.markers).
-while [ $# -ge 6 ]; do
-  a=$1; var=$2; rel=$3; bin=$4; kind=$5; marks=$6; shift 6
+# to $HOME, its binary, "parent" if the env var replaces $HOME rather than the dir, its
+# markers joined by ":" ("": the dir itself means the agent is used; AgentSpec.markers), and
+# the dirs its extra config files require, joined by ":" (ExtraConfig.requires).
+while [ $# -ge 7 ]; do
+  a=$1; var=$2; rel=$3; bin=$4; kind=$5; marks=$6; extras=$7; shift 7
   dir=
   if [ -n "$var" ]; then dir=$(printenv "$var" 2>/dev/null); fi
   case $dir in "~") dir=$HOME;; "~"/*) dir=$HOME/${dir#"~/"};; esac
@@ -125,6 +126,14 @@ while [ $# -ge 6 ]; do
     used=yes
   fi
   if [ -n "$used" ]; then echo "${a}_dir=yes"; fi
+  have=
+  rest=$extras
+  while [ -n "$rest" ]; do
+    x=${rest%%:*}
+    case $rest in *:*) rest=${rest#*:};; *) rest=;; esac
+    if [ -n "$x" ] && [ -d "$dir/$x" ]; then have=$have${have:+:}$x; fi
+  done
+  echo "${a}_extras=$have"
   p=$(command -v "$bin" 2>/dev/null)
   if [ -z "$p" ] && [ -x "$HOME/.local/bin/$bin" ]; then p=$HOME/.local/bin/$bin; fi
   echo "${a}_bin=$p"
@@ -248,6 +257,8 @@ class Probe:
     agent_dirs: tuple[str, ...]
     agent_bins: dict[str, str]
     home_id: str
+    # agent -> the ExtraConfig.requires dirs that exist on the server
+    agent_extras: dict[str, tuple[str, ...]] = field(default_factory=dict)
     hook_version: int = 0  # of the hook script on the server; 0: none, or before 0.0.4
 
     @property
@@ -282,6 +293,9 @@ def parse_probe(stdout: str) -> Probe:
         agent_dirs=tuple(a for a in registry.names() if kv.get(f"{a}_dir") == "yes"),
         agent_bins={a: kv.get(f"{a}_bin", "") for a in registry.names()},
         home_id=kv.get("home_id", ""),
+        agent_extras={
+            a: tuple(x for x in kv.get(f"{a}_extras", "").split(":") if x) for a in registry.names()
+        },
         hook_version=int(kv["hook_version"]) if kv.get("hook_version", "").isdigit() else 0,
     )
 
@@ -366,7 +380,7 @@ def _own_socks(
 
 def probe_args() -> list[str]:
     """PROBE_SCRIPT's arguments: the runtime base, then per agent its name, dir env var,
-    dir under $HOME, binary, kind and markers."""
+    dir under $HOME, binary, kind, markers and the dirs its extra config files require."""
     return [paths.RUN_USER_DIR] + [
         f
         for a in registry.AGENTS
@@ -377,6 +391,7 @@ def probe_args() -> list[str]:
             a.binary,
             "parent" if a.dir_env_is_parent else "dir",
             ":".join(a.markers),
+            ":".join(x.requires for x in a.extra_configs),
         )
     ]
 
@@ -385,13 +400,29 @@ def config_files(probe: Probe) -> dict[str, str]:
     return {a.name: f"{probe.agent_homes[a.name]}/{a.config_file}" for a in registry.AGENTS}
 
 
+def extra_files(probe: Probe) -> list[tuple[str, str, registry.MergeFn]]:
+    """(agent, path, merge) of the extra config files that belong on the server: those
+    whose ``requires`` dir exists there (AgentSpec.extra_configs)."""
+    return [
+        (a.name, f"{probe.agent_homes[a.name]}/{x.file}", x.merge)
+        for a in registry.AGENTS
+        for x in a.extra_configs
+        if x.requires in probe.agent_extras.get(a.name, ())
+    ]
+
+
 def _merge_fn(
-    agent: str, python: str, sock: str, drop: Callable[[str], bool]
+    agent: str,
+    python: str,
+    sock: str,
+    drop: Callable[[str], bool],
+    fn: registry.MergeFn | None = None,
 ) -> Callable[[dict[str, Any]], dict[str, Any]]:
     spec = registry.get(agent)
     assert spec is not None
     events, wait_events = spec.events(), spec.wait_events()
-    return lambda doc: spec.merge(
+    merge = fn or spec.merge
+    return lambda doc: merge(
         doc, events, python, REMOTE_HOOK_PATH, sock, drop=drop, wait_events=wait_events
     )
 
@@ -541,13 +572,16 @@ def _add_host(
 
     # Read and merge everything before writing anything.
     targets = config_files(probe)
+    todo: list[tuple[str, str, registry.MergeFn | None]] = [
+        (agent, targets[agent], None) for agent in selected
+    ]
+    todo += [(a, path, fn) for a, path, fn in extra_files(probe) if a in selected]
     plans: list[tuple[str, str, str | None, dict[str, Any], str]] = []
-    for agent in selected:
-        path = targets[agent]
+    for agent, path, fn in todo:
         old_text = files.read(path)
         old_doc = load_json(Path(path), old_text or "")
         try:
-            new_doc = _merge_fn(agent, probe.python, sock.config, drop)(old_doc)
+            new_doc = _merge_fn(agent, probe.python, sock.config, drop, fn)(old_doc)
         except ValueError as exc:
             raise InstallError(f"{alias}:{path}: {exc}") from exc
         plans.append((agent, path, old_text, old_doc, dump_json(new_doc)))
@@ -722,6 +756,7 @@ def _uninstall_remote(
     manifest, other = _load_manifests(files, probe)
     entries = manifest["files"]
     candidates = {path: agent for agent, path in config_files(probe).items()}
+    candidates.update({path: agent for agent, path, _ in extra_files(probe)})
     for p, e in [*other.items(), *entries.items()]:
         candidates.setdefault(p, e.get("agent", "") if isinstance(e, dict) else "")
 

@@ -14,6 +14,10 @@ with this process's uid, so one command works on hosts that share an NFS $HOME b
 give the user different uids. The message goes to every socket that exists; the
 ``--timeout`` budget is shared between them and a dead receiver never stops the others.
 
+``--keep KEY`` (since HOOK_VERSION 4, repeatable) forwards only those top-level keys of a
+JSON object payload and an empty payload for anything else: the installer uses it where an
+agent's input carries more than Agentail may see (an e-mail address in a status line).
+
 ``--mode wait`` (permission hooks, since HOOK_VERSION 3) then waits up to ``--timeout``
 for a reply ``{"v": 1, "stdout": "..."}`` and prints that text verbatim: the first
 non-empty one from any receiver wins. Anything else -- no reply, an empty or unusable
@@ -46,9 +50,9 @@ import time
 
 PROTOCOL_VERSION = 1
 # The script's own interface version (agentail.paths.HOOK_VERSION mirrors it): 2 = several
-# --sock and {uid}; 3 = --mode wait. add-host and the daemon's first start never replace a
-# newer script.
-HOOK_VERSION = 3
+# --sock and {uid}; 3 = --mode wait; 4 = --keep. add-host and the daemon's first start never
+# replace a newer script.
+HOOK_VERSION = 4
 MAX_STDIN_BYTES = 256 * 1024
 # An oversized payload (a tool's output, a file being written) is read up to this much and
 # its long strings are cut, so the JSON stays valid and the small fields (session id, event,
@@ -82,8 +86,20 @@ def _parse_args(argv):
     p.add_argument("--mode", default="fire", choices=["fire", "wait"])
     p.add_argument("--sock", action="append", required=True)
     p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
+    p.add_argument("--keep", action="append", default=[])
     p.add_argument("--ping", action="store_true")
     return p.parse_args(argv)
+
+
+def _kept(text, keys):
+    """``text`` cut down to the top-level ``keys`` of its JSON object; "" when it is not one."""
+    try:
+        doc = json.loads(text)
+    except Exception:
+        return ""
+    if not isinstance(doc, dict):
+        return ""
+    return json.dumps(dict((k, doc[k]) for k in keys if k in doc), ensure_ascii=False)
 
 
 def _shrink(value):
@@ -301,6 +317,8 @@ def main(argv=None):
 
     stdin_text, truncated = _read_stdin()
     try:
+        if args.keep:
+            stdin_text = _kept(stdin_text, args.keep)
         socks = [s for s in socks if os.path.exists(s)]
         if socks and args.mode == "wait":
             deadline = start + args.timeout

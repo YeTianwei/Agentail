@@ -22,6 +22,10 @@ An agent counts as used on a machine when its config dir exists (``used()``), un
 spec lists ``markers``: then one of those paths inside the dir must exist. That is for a
 dir several agents share (``~/.gemini``: Gemini CLI and Antigravity), where the dir alone
 says nothing about which of them runs here.
+
+An agent may need a second config file (``extra_configs``: Antigravity CLI's settings.json,
+whose status line names the plan). Installers write it with the hook file wherever the dir it
+``requires`` exists, and uninstall restores it the same way.
 """
 
 from __future__ import annotations
@@ -62,6 +66,17 @@ def recorded_dirs() -> dict[str, str]:
     return {k: v for k, v in data.items() if isinstance(v, str) and Path(v).is_absolute()}
 
 
+@dataclass(frozen=True)
+class ExtraConfig:
+    """A second config file of an agent, inside its config dir (Antigravity CLI's
+    settings.json, for its statusLine). Installed and removed with the hook file wherever
+    ``requires`` (a dir relative to the config dir: the product that reads the file) exists."""
+
+    file: str  # relative to the config dir
+    merge: MergeFn  # the hook merge's signature; ``events`` and ``wait_events`` do not apply
+    requires: str
+
+
 def dir_used(home: Path, markers: tuple[str, ...] = ()) -> bool:
     """``home`` exists, or with ``markers``, one of them exists inside it."""
     if markers:
@@ -90,6 +105,7 @@ class AgentSpec:
     approval_wait_s: int = 0
     # Paths relative to the config dir, any of which means "used here"; empty: the dir does.
     markers: tuple[str, ...] = ()
+    extra_configs: tuple[ExtraConfig, ...] = ()  # more files to merge into (ExtraConfig)
 
     def env_home(self) -> Path | None:
         """The dir this process's environment points to, None if the variable is unset."""
@@ -198,6 +214,14 @@ AGENTS: tuple[AgentSpec, ...] = (
         merge=antigravity_config.merge_hooks,
         warnings=antigravity_config.local_warnings,
         markers=antigravity_config.MARKERS,
+        # The CLI's status line names the plan (Antigravity · Pro on the usage card).
+        extra_configs=(
+            ExtraConfig(
+                antigravity_config.CLI_SETTINGS,
+                antigravity_config.merge_status_line,
+                antigravity_config.CLI_DIR,
+            ),
+        ),
     ),
 )
 

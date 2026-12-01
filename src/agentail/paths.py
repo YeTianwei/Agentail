@@ -150,8 +150,8 @@ HOOK_FILENAME = "agentail-hook.py"
 HOOK_MARKER = "agentail-hook"  # identifies our entries in agent configs
 # Mirrors HOOK_VERSION in the hook script (a test keeps them in sync). Bump when the hook's
 # command line changes in a way older scripts do not understand (2: several --sock, {uid};
-# 3: --mode wait).
-HOOK_VERSION = 3
+# 3: --mode wait; 4: --keep).
+HOOK_VERSION = 4
 _HOOK_VERSION_RE = re.compile(r"^HOOK_VERSION = (\d+)$", re.M)
 
 

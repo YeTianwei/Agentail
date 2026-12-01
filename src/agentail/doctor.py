@@ -227,10 +227,46 @@ def _codex_extras(spec: registry.AgentSpec) -> list[Check]:
     return [_codex_trust(spec.config_path(), spec.home() / "config.toml", len(spec.events()))]
 
 
+def _antigravity_extras(spec: registry.AgentSpec) -> list[Check]:
+    """agy's status line names the plan (install/statusline.py), where agy is used."""
+    if not load_usage_switches().enabled:
+        return []
+    out = []
+    for x in spec.extra_configs:
+        if not (spec.home() / x.requires).is_dir():
+            continue
+        path = spec.home() / x.file
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            doc = {}
+        except (OSError, ValueError):
+            out.append(Check("antigravity plan", WARN, f"cannot read {path} as plain JSON"))
+            continue
+        commands = hookjson.our_commands(doc) if isinstance(doc, dict) else []
+        if not commands:
+            out.append(
+                Check(
+                    "antigravity plan",
+                    WARN,
+                    "agy's statusLine is not set up: the usage card names no plan",
+                    "agentail install-local",
+                )
+            )
+            continue
+        problem = _command_problem(commands, "statusLine command")
+        if problem:
+            out.append(Check("antigravity plan", FAIL, problem, "agentail install-local"))
+        else:
+            out.append(Check("antigravity plan", OK, "agy's statusLine forwards the plan only"))
+    return out
+
+
 # Agent-specific checks, run once the agent's hooks are installed correctly.
 _EXTRA_CHECKS: dict[str, Callable[[registry.AgentSpec], list[Check]]] = {
     "claude": _claude_extras,
     "codex": _codex_extras,
+    "antigravity": _antigravity_extras,
 }
 
 

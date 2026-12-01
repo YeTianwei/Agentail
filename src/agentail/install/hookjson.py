@@ -61,6 +61,7 @@ def hook_command(
     event: str,
     socks: str | Iterable[str],
     wait_s: int | None = None,
+    keep: Iterable[str] = (),
 ) -> str:
     """Shell command line for one hook entry.
 
@@ -77,6 +78,8 @@ def hook_command(
 
     ``wait_s`` writes ``--mode wait --timeout <wait_s>`` (hook script version 3 and later:
     add-host and install-local install that script before they write the configs).
+    ``keep`` writes ``--keep <key>`` for each: the script forwards only those keys of the
+    payload (version 4 and later; Antigravity's status line, install/statusline.py).
     """
     if isinstance(socks, str):
         socks = [socks]
@@ -86,6 +89,8 @@ def hook_command(
         argv += ["--mode", "fire"]
     else:
         argv += ["--mode", "wait", "--timeout", str(int(wait_s))]
+    for key in keep:
+        argv += ["--keep", shlex.quote(key)]
     for sock in sorted(set(socks)):
         argv += ["--sock", shlex.quote(sock)]
     return " ".join([*argv, "2>/dev/null", "||", "true"])
@@ -110,6 +115,7 @@ class HookCommand:
     event: str
     socks: tuple[str, ...]
     wait_s: int | None = None  # --mode wait: its --timeout
+    keep: tuple[str, ...] = ()  # --keep: the payload keys forwarded
 
 
 def parse_command(command: str) -> HookCommand | None:
@@ -128,6 +134,7 @@ def parse_command(command: str) -> HookCommand | None:
         return None
     flags = {argv[j]: argv[j + 1] for j in range(i, len(argv) - 1) if argv[j].startswith("--")}
     socks = tuple(argv[j + 1] for j in range(i, len(argv) - 1) if argv[j] == "--sock")
+    keep = tuple(argv[j + 1] for j in range(i, len(argv) - 1) if argv[j] == "--keep")
     wait_s = None
     if flags.get("--mode") == "wait":
         try:
@@ -137,7 +144,7 @@ def parse_command(command: str) -> HookCommand | None:
     hook_path = argv[i - 1]
     if hook_path.startswith("$HOME/"):  # written by quote_path: back to the ~ form
         hook_path = "~" + hook_path[len("$HOME") :]
-    return HookCommand(argv[i - 2], hook_path, agent, event, socks, wait_s)
+    return HookCommand(argv[i - 2], hook_path, agent, event, socks, wait_s, keep)
 
 
 def socks_of(command: str) -> tuple[str, ...]:
@@ -274,7 +281,13 @@ def without_socks(command: str, drop: SockFilter) -> str | None:
     if not left:
         return None
     return hook_command(
-        parsed.python, parsed.hook_path, parsed.agent, parsed.event, left, parsed.wait_s
+        parsed.python,
+        parsed.hook_path,
+        parsed.agent,
+        parsed.event,
+        left,
+        parsed.wait_s,
+        parsed.keep,
     )
 
 

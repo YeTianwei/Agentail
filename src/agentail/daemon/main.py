@@ -22,6 +22,7 @@ from typing import Any
 
 from agentail import agents, paths
 from agentail.adapters import get_adapter
+from agentail.adapters.antigravity import STATUS_LINE, AntigravityAdapter
 from agentail.adapters.base import AgentEvent, EventKind
 from agentail.config import (
     Host,
@@ -151,6 +152,9 @@ class Daemon:
         # The plan from the profile endpoint, asked for with the first usage query after the
         # start and after every change of the login file (usage_claude_api.fetch_plan).
         self._claude_plan: str | None = None
+        # Antigravity's plan by host, from agy's status line (agy /usage names none); also kept
+        # in the saved readings, so it outlives a restart.
+        self._agy_plans: dict[str, str] = {}
         self._claude_plan_due = True
         self._claude_schedule = claude_schedule or claude_api.Schedule()
         self._claude_task: asyncio.Task[None] | None = None
@@ -233,6 +237,10 @@ class Daemon:
         reading = adapter.usage(msg, host=source) if adapter and self._usage_on else None
         if reading is not None:
             self._on_usage(reading)
+        if isinstance(adapter, AntigravityAdapter):
+            plan = adapter.plan(msg)
+            if plan is not None:
+                self._on_agy_plan(source, plan)
         if source == LOCAL_SOURCE and msg.agent == "codex":
             self._codex_usage_due = min(
                 self._codex_usage_due or float("inf"), time.monotonic() + CODEX_USAGE_DEBOUNCE_S
@@ -760,8 +768,23 @@ class Daemon:
     # -- Antigravity (daemon/usage_antigravity.py) -----------------------------------------
 
     def _on_agy_usage(self, reading: UsageReading) -> None:
-        if self._usage_on:
-            self._on_usage(reading, full=True)
+        if not self._usage_on:
+            return
+        if reading.plan is None:
+            # agy /usage names no plan: the status line's, or the one of the reading before.
+            old = self.usage.readings.get(UsageKey(reading.host, reading.agent))
+            plan = self._agy_plans.get(reading.host) or (old.plan if old else None)
+            if plan:
+                reading = replace(reading, plan=plan)
+        self._on_usage(reading, full=True)
+
+    def _on_agy_plan(self, host: str, plan: str) -> None:
+        """A plan from agy's status line on ``host``: the newest wins. Applied to the host's
+        reading now if there is one, else to its next (``_on_agy_usage``)."""
+        self._agy_plans[host] = plan
+        old = self.usage.readings.get(UsageKey(host, "antigravity"))
+        if self._usage_on and old is not None and old.plan != plan:
+            self._on_usage(replace(old, plan=plan), full=True)
 
     def _publish_agy_status(self, status: dict[str, Any]) -> None:
         if self.ui is not None:
@@ -867,6 +890,11 @@ class Daemon:
         """Append raw messages to <record_dir>/<agent>/<source>.jsonl (fixtures for tests).
         Recorded payloads may contain code and paths: review before committing."""
         assert self.record_dir is not None
+        if msg.agent == "antigravity" and msg.event == STATUS_LINE:
+            # The hook forwards plan_tier alone (--keep); an older hook script on a shared
+            # $HOME would send the whole input, e-mail included: never write that down.
+            plan = AntigravityAdapter().plan(msg)
+            msg = replace(msg, stdin=json.dumps({"plan_tier": plan} if plan else {}))
         d = paths.ensure_private_dir(self.record_dir / msg.agent)
         fd = os.open(d / f"{source}.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, "a", encoding="utf-8") as fh:

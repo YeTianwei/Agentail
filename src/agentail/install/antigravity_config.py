@@ -26,7 +26,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agentail.install import hookjson
+from agentail.install import hookjson, statusline
 from agentail.install.hookjson import NAMED_SET, SockFilter
 
 HOOK_TIMEOUT_S = 5  # the script itself gives up after ~1 s
@@ -38,6 +38,10 @@ CONFIG_FILE = "config/hooks.json"
 # `agy --hub --app_data_dir=antigravity`, so it uses the App's dir (verified on 2026-12-01 with
 # extension 1.13.0, App 2.36.0, agy 1.5.21).
 MARKERS = ("antigravity", "antigravity-cli", "antigravity-ide", CONFIG_FILE)
+# The CLI's own settings, inside ~/.gemini: its statusLine input is the only place that names
+# the plan (``plan_tier``; no `agy -p` command does). Written only where the CLI is used.
+CLI_DIR = "antigravity-cli"
+CLI_SETTINGS = f"{CLI_DIR}/settings.json"
 
 
 def merge_hooks(
@@ -73,6 +77,22 @@ def merge_hooks(
             )
         existing.append(item)
     return out
+
+
+def merge_status_line(
+    doc: dict[str, Any],
+    events: list[str],
+    python: str,
+    hook_path: str,
+    sock: str,
+    drop: SockFilter | None = None,
+    wait_events: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    """The CLI's settings.json (``CLI_SETTINGS``) with its status line wrapped
+    (install/statusline.py): the hook gets ``plan_tier`` alone, the user's status line, if any,
+    shows as before. Receivers as ``merge_hooks``; ``events`` and ``wait_events`` do not apply."""
+    socks = hookjson.merged_socks(doc, sock, drop)
+    return statusline.wrap(statusline.unwrap(doc), python, hook_path, socks, "antigravity")
 
 
 def settings_warnings(doc: Any) -> list[str]:

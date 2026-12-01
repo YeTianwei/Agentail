@@ -152,7 +152,8 @@ def run_setup(
     all_targets = local.targets(
         local.local_python(), str(local.hook_dest()), str(paths.local_sock())
     )
-    todo = [a for a, t in all_targets.items() if t.used() and a not in done]
+    hook_files = {t.agent: t for t in all_targets if not t.requires}
+    todo = [a for a, t in hook_files.items() if t.used() and a not in done]
     if todo:
         if local.install_local(agents=todo, out=out) == 0:
             state["agents"] = [*done, *todo]
@@ -163,7 +164,7 @@ def run_setup(
     if state.get("version", 1) < SETUP_VERSION:
         # After an upgrade: bring the configs we manage up to date, but only where our hooks
         # still are (an agent the user ran uninstall-local for stays uninstalled).
-        refresh = [a for a in done if a in all_targets and _has_our_hooks(all_targets[a].path)]
+        refresh = [a for a in done if a in hook_files and _has_our_hooks(hook_files[a].path)]
         if not refresh or local.install_local(agents=refresh, out=out) == 0:
             state["version"] = SETUP_VERSION
             _save_state(state)

@@ -240,10 +240,16 @@ class Target:
     home: Path  # the agent's config dir
     merge: Callable[[dict[str, Any]], dict[str, Any]]
     markers: tuple[str, ...] = ()  # AgentSpec.markers
+    requires: str = ""  # an extra file's ExtraConfig.requires; "" for the hook file
 
     def used(self) -> bool:
         """The agent is used here (``agents.dir_used``)."""
         return registry.dir_used(self.home, self.markers)
+
+    def applies(self) -> bool:
+        """The file belongs on this machine: the hook file always, an extra file (an agent's
+        second config) only where the product that reads it is installed."""
+        return not self.requires or (self.home / self.requires).is_dir()
 
 
 def hook_dest() -> Path:
@@ -254,14 +260,17 @@ def local_python() -> str:
     return str(Path(sys.executable).resolve())
 
 
-def targets(python: str, hook_path: str, sock: str, recorded: bool = True) -> dict[str, Target]:
-    """Every agent's config file. ``recorded=False`` ignores the dirs recorded by an earlier
-    install-local and takes each dir from this process's environment (or the default)."""
+def targets(python: str, hook_path: str, sock: str, recorded: bool = True) -> list[Target]:
+    """Every agent's config files: its hook file, then its extra files (AgentSpec.extra_configs).
+    ``recorded=False`` ignores the dirs recorded by an earlier install-local and takes each dir
+    from this process's environment (or the default)."""
 
-    def merge(spec: registry.AgentSpec) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    def merge(
+        spec: registry.AgentSpec, fn: registry.MergeFn
+    ) -> Callable[[dict[str, Any]], dict[str, Any]]:
         def run(d: dict[str, Any]) -> dict[str, Any]:
             py, hp = shared_interpreter(d, python, hook_path)
-            return spec.merge(
+            return fn(
                 d,
                 spec.events(),
                 py,
@@ -273,10 +282,15 @@ def targets(python: str, hook_path: str, sock: str, recorded: bool = True) -> di
 
         return run
 
-    return {
-        a.name: Target(a.name, a.config_path(recorded), a.home(recorded), merge(a), a.markers)
-        for a in registry.AGENTS
-    }
+    out = []
+    for a in registry.AGENTS:
+        home = a.home(recorded)
+        out.append(Target(a.name, a.config_path(recorded), home, merge(a, a.merge), a.markers))
+        out.extend(
+            Target(a.name, home / x.file, home, merge(a, x.merge), a.markers, x.requires)
+            for x in a.extra_configs
+        )
+    return out
 
 
 def shared_interpreter(doc: dict[str, Any], python: str, hook_path: str) -> tuple[str, str]:
@@ -391,9 +405,9 @@ def install_local(
     hook_path = str(hook_dest())
     all_targets = targets(local_python(), hook_path, str(paths.local_sock()), not from_shell)
     if agents:
-        selected = [all_targets[a] for a in agents]
+        selected = [t for t in all_targets if t.agent in agents and t.applies()]
     else:
-        selected = [t for t in all_targets.values() if t.used()]
+        selected = [t for t in all_targets if t.used() and t.applies()]
         if not selected:
             out(f"No agent config found ({registry.dir_hint()}). Use --agent to install anyway.")
             return 1
@@ -461,6 +475,8 @@ def install_local(
         _remember_shell_env(out)
 
     for p in plans:
+        if p.target.requires:
+            continue  # an extra file: its agent's notes come with its hook file
         spec = registry.get(p.target.agent)
         assert spec is not None
         for warning in spec.warnings(p.target.home) if spec.warnings else []:
@@ -598,7 +614,7 @@ def uninstall_local(dry_run: bool = False, out: Out = print) -> int:
     manifest = load_manifest()
     files = manifest["files"]
     remote_files = load_manifest(paths.REMOTE_MANIFEST)["files"]
-    candidates = {t.path: t.agent for t in targets("python3", str(hook_dest()), "").values()}
+    candidates = {t.path: t.agent for t in targets("python3", str(hook_dest()), "")}
     for p, e in [*remote_files.items(), *files.items()]:
         agent = e.get("agent") if isinstance(e, dict) else None
         candidates.setdefault(Path(p), agent if isinstance(agent, str) else "")

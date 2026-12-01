@@ -31,9 +31,15 @@ def test_home_and_env_override(isolated_home, monkeypatch):
 
 def test_local_targets_follow_registry(isolated_home):
     targets = local.targets("/usr/bin/python3", "/h/agentail-hook.py", "/s.sock")
-    assert list(targets) == agents.names()
-    for spec in agents.AGENTS:
-        assert targets[spec.name].path == spec.config_path()
+    hook_files = [t for t in targets if not t.requires]
+    assert [t.agent for t in hook_files] == agents.names()
+    for spec, t in zip(agents.AGENTS, hook_files, strict=True):
+        assert t.path == spec.config_path()
+    # Then each agent's extra files (Antigravity CLI's settings.json for its status line).
+    extras = [(t.agent, t.path, t.requires) for t in targets if t.requires]
+    assert extras == [
+        (a.name, a.home() / x.file, x.requires) for a in agents.AGENTS for x in a.extra_configs
+    ]
 
 
 def _run_probe(home, env):
@@ -83,8 +89,8 @@ def test_probe_script_env_kinds(isolated_home):
     def homes(env):
         args = [
             "/run/user",
-            "a", "A_DIR", ".a", "a", "dir", "",
-            "b", "B_HOME", ".b", "b", "parent", "",
+            "a", "A_DIR", ".a", "a", "dir", "", "",
+            "b", "B_HOME", ".b", "b", "parent", "", "",
         ]  # fmt: skip
         full = {"PATH": "/usr/bin:/bin", "HOME": str(isolated_home), **env}
         res = subprocess.run(
@@ -128,26 +134,33 @@ def test_probe_script_markers(isolated_home):
     def used():
         args = [
             "/run/user",
-            "a", "", ".shared", "a", "dir", "a.json:a-cache",
-            "b", "", ".shared", "b", "dir", "b-state",
-            "c", "", ".shared", "c", "dir", "",
-            "d", "", ".missing", "d", "dir", "",
+            "a", "", ".shared", "a", "dir", "a.json:a-cache", "a-cli:a-ide",
+            "b", "", ".shared", "b", "dir", "b-state", "",
+            "c", "", ".shared", "c", "dir", "", "",
+            "d", "", ".missing", "d", "dir", "", "",
         ]  # fmt: skip
         full = {"PATH": "/usr/bin:/bin", "HOME": str(isolated_home)}
         res = subprocess.run(
             sh_script(PROBE_SCRIPT, *args), capture_output=True, text=True, env=full, timeout=30
         )
         assert res.returncode == 0, res.stderr
+        used.extras = [ln for ln in res.stdout.splitlines() if ln.startswith("a_extras=")]
         return sorted(ln.split("_dir=")[0] for ln in res.stdout.splitlines() if "_dir=yes" in ln)
 
     assert used() == ["b", "c"]
+    assert used.extras == ["a_extras="]
     (shared / "a-cache").write_text("")
+    (shared / "a-ide").mkdir()  # an extra config's dir: only an existing dir counts
+    (shared / "a-cli").write_text("")
     assert used() == ["a", "b", "c"]
+    assert used.extras == ["a_extras=a-ide"]
 
 
 def test_probe_args_carry_markers():
     args = probe_args()
-    assert len(args) - 1 == 6 * len(agents.AGENTS)
+    assert len(args) - 1 == 7 * len(agents.AGENTS)
     for i, spec in enumerate(agents.AGENTS):
-        assert args[1 + 6 * i] == spec.name
-        assert args[6 + 6 * i] == ":".join(spec.markers)
+        assert args[1 + 7 * i] == spec.name
+        assert args[6 + 7 * i] == ":".join(spec.markers)
+        assert args[7 + 7 * i] == ":".join(x.requires for x in spec.extra_configs)
+    assert args[7 + 7 * agents.names().index("antigravity")] == "antigravity-cli"

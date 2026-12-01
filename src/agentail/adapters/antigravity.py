@@ -15,6 +15,10 @@ checked 2026-12-01; docs/agent-hooks-notes.md section 6):
   decision), so a tool shows only once it has finished.
 * ``Stop`` ends a turn (``terminationReason``, ``USER_CANCELED`` for Esc; ``fullyIdle``
   false while background tasks still run). TODO(M0): that Esc fires it.
+* ``StatusLine`` (not a hook: agy CLI's status line, wrapped by install/statusline.py) carries
+  the plan, ``plan_tier``; the installer has the hook script forward that key alone (the
+  status line input also holds the account's e-mail). ``plan()`` reads it; ``decode`` drops
+  the message.
 * There is **no "needs you" signal**: no event fires when a permission prompt is shown, so
   a session waiting for approval stays "running". There is no session end either: a session
   stays until the retention rules drop it.
@@ -36,7 +40,9 @@ from agentail.adapters.base import (
     tool_preview,
 )
 from agentail.protocol import HookMessage
-from agentail.usage import UsageReading
+from agentail.usage import UsageReading, clean_plan
+
+STATUS_LINE = "StatusLine"  # install/statusline.EVENT
 
 _KINDS = {
     "SessionStart": EventKind.SESSION_START,
@@ -100,7 +106,17 @@ class AntigravityAdapter:
         )
 
     def usage(self, msg: HookMessage, host: str) -> UsageReading | None:
-        return None
+        return None  # the limits come from `agy /usage` (daemon/usage_antigravity.py)
+
+    def plan(self, msg: HookMessage) -> str | None:
+        """The plan in agy's status line input ("Pro" -> "pro"), or None. Nothing else of
+        that input is read. TODO(M0): values other than the docs' example "Pro"."""
+        if msg.event != STATUS_LINE:
+            return None
+        tier = (msg.payload() or {}).get("plan_tier")
+        if not isinstance(tier, str):
+            return None
+        return clean_plan("_".join(tier.lower().split()))
 
     def approval(self, msg: HookMessage) -> ApprovalRequest | None:
         return None

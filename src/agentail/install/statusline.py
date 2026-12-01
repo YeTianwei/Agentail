@@ -1,4 +1,5 @@
-"""Wrap Claude Code's ``statusLine`` command so Agentail sees the rate limits in its input.
+"""Wrap an agent's ``statusLine`` command so Agentail sees what its input carries: Claude
+Code's rate limits, Antigravity CLI's plan.
 
 Claude Code hands the status line command a JSON document that includes
 ``rate_limits`` (Pro/Max subscribers, after the first response); hook payloads do not
@@ -18,6 +19,14 @@ same JSON and its output is the status line, unchanged. The user's command is ke
 first word of the wrapper, so it can be recovered from the document alone, even after the
 user edited the rest of the file. Only ``type: command`` status lines are wrapped; anything
 else is left alone.
+
+Antigravity CLI (``~/.gemini/antigravity-cli/settings.json``, the same ``statusLine`` block;
+https://antigravity.google/docs/cli/statusline, checked 2026-12-01) runs the command with
+``sh -c`` and hands it JSON with ``plan_tier`` and also the account's ``email``. Its hook
+command carries ``--keep plan_tier``, so the hook script forwards that key alone and the
+e-mail never leaves the machine. Without a status line of the user's, ours is added with
+``stack_with_default: true``: a command of its own replaces the built-in status line, and the
+wrapper prints nothing. TODO(M0): that the empty output adds no blank line under it.
 """
 
 from __future__ import annotations
@@ -30,6 +39,10 @@ from agentail.install.hookjson import hook_command, parse_command
 from agentail.paths import HOOK_MARKER
 
 EVENT = "StatusLine"
+# Per agent: the only payload keys the hook forwards (none listed: all of them), and the keys
+# a status line we add, where the user has none, starts with.
+_KEEP = {"antigravity": ("plan_tier",)}
+_NEW = {"antigravity": {"stack_with_default": True}}
 _PREFIX = "agentail_orig="
 # The user's command ran in whatever Claude Code starts status lines with; a one-liner written
 # for bash must not break under the wrapper's sh (dash on Debian), so it runs under bash when
@@ -37,8 +50,10 @@ _PREFIX = "agentail_orig="
 _ORIG_SHELL = '"$(command -v bash || echo sh)"'
 
 
-def _wrapper(python: str, hook_path: str, socks: str | Iterable[str], original: str) -> str:
-    hook = hook_command(python, hook_path, "claude", EVENT, socks)
+def _wrapper(
+    python: str, hook_path: str, socks: str | Iterable[str], original: str, agent: str
+) -> str:
+    hook = hook_command(python, hook_path, agent, EVENT, socks, keep=_KEEP.get(agent, ()))
     return (
         f"{_PREFIX}{shlex.quote(original)} ; in=$(cat); "
         f"{{ printf '%s' \"$in\" | {hook} ; }} >/dev/null; "
@@ -68,22 +83,31 @@ def wrapper_command(doc: dict[str, Any]) -> str | None:
 
 
 def wrap(
-    doc: dict[str, Any], python: str, hook_path: str, socks: str | Iterable[str]
+    doc: dict[str, Any],
+    python: str,
+    hook_path: str,
+    socks: str | Iterable[str],
+    agent: str = "claude",
 ) -> dict[str, Any]:
     """``doc`` (not modified) with its status line wrapped. Call on a document that has
     been through ``unwrap``."""
     out = dict(doc)
     current = out.get("statusLine")
     if current is None:
-        out["statusLine"] = {"type": "command", "command": _wrapper(python, hook_path, socks, "")}
+        out["statusLine"] = {
+            "type": "command",
+            "command": _wrapper(python, hook_path, socks, "", agent),
+            **_NEW.get(agent, {}),
+        }
     elif (
         isinstance(current, dict)
-        and current.get("type") == "command"
+        # Antigravity's "type" is optional, "command" by default.
+        and current.get("type", "command" if agent in _NEW else None) == "command"
         and isinstance(current.get("command"), str)
     ):
         out["statusLine"] = {
             **current,
-            "command": _wrapper(python, hook_path, socks, current["command"]),
+            "command": _wrapper(python, hook_path, socks, current["command"], agent),
         }
     return out
 
@@ -118,4 +142,4 @@ def drop_socks(doc: dict[str, Any], drop: Callable[[str], bool]) -> dict[str, An
     if not left:
         return out
     assert parsed is not None
-    return wrap(out, parsed.python, parsed.hook_path, left)
+    return wrap(out, parsed.python, parsed.hook_path, left, parsed.agent)
