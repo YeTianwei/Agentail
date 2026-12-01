@@ -67,7 +67,7 @@ function uiSocketPath() {
 // in ~/.config/agentail/panel.json.
 // Only this extension writes the file; anything unreadable falls back to the defaults. A null
 // theme or language follows the desktop.
-const PREFS_DEFAULT = {theme: null, language: null, tokens_range: 'today', tokens_group: 'agent'};
+const PREFS_DEFAULT = {theme: null, language: null, tokens_group: 'agent'};
 
 function prefsPath() {
     return GLib.build_filenamev([GLib.get_user_config_dir(), 'agentail', 'panel.json']);
@@ -86,19 +86,11 @@ function loadPrefs() {
         return {
             theme: data.theme === 'light' || data.theme === 'dark' ? data.theme : null,
             language: LANGUAGES.includes(data.language) ? data.language : null,
-            tokens_range: tokensRange(data.tokens_range),
             tokens_group: M.TOKEN_GROUPS.includes(data.tokens_group) ? data.tokens_group : 'agent',
         };
     } catch {
         return {...PREFS_DEFAULT};
     }
-}
-
-// The 0.0.6 panel's "week" is the last 7 days now.
-function tokensRange(range) {
-    if (range === 'week')
-        return 'last7';
-    return M.TOKEN_RANGES.includes(range) ? range : 'today';
 }
 
 function savePrefs(prefs) {
@@ -270,6 +262,7 @@ class AgentailIndicator extends PanelMenu.Button {
         this._addTimer = 0;
         // 'main' or 'settings' (the gear, top right); back to 'main' when the menu closes.
         this._view = 'main';
+        this._tokensRange = 'today'; // the Tokens page's range: today whenever it is opened
         this._tokensPick = null; // the start of the column picked on the Tokens page
         this._settingsError = '';
         // Switches just flipped in the settings that the daemon has not reported yet.
@@ -634,6 +627,9 @@ class AgentailIndicator extends PanelMenu.Button {
         if (M.tokensAvailable(this._state)) {
             box.add_child(this._iconButton(this._gicon('tokens-symbolic.svg'), _('Token counts'), () => {
                 this._view = 'tokens';
+                // Today, every time the page is opened (owner, 2026-12-01): the range picked
+                // last time is not kept. How the totals are split (agent, model...) is.
+                this._tokensRange = 'today';
                 this._tokensPick = null;
                 this._renderPanel();
             }));
@@ -1010,7 +1006,7 @@ class AgentailIndicator extends PanelMenu.Button {
         const page = vbox('agentail-groups', {x_expand: true});
         page.add_child(this._pageHead(_('Tokens')));
 
-        const t = M.tokenPage(this._state, this._prefs.tokens_range, this._prefs.tokens_group, this._tokensPick);
+        const t = M.tokenPage(this._state, this._tokensRange, this._prefs.tokens_group, this._tokensPick);
         if (!t) {
             const off = label(_('Token counts are off. Turn them on in Settings.'), 'agentail-add-note');
             off.clutter_text.line_wrap = true;
@@ -1018,7 +1014,7 @@ class AgentailIndicator extends PanelMenu.Button {
             return page;
         }
         page.add_child(this._segments(t.ranges, '', id => {
-            this._prefs.tokens_range = id;
+            this._tokensRange = id;
             this._tokensPick = null;
         }));
 
